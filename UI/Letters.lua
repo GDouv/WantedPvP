@@ -16,7 +16,7 @@ local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
 local MAX_LETTERS = 30
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local TITLE_FONT = "Fonts\\MORPHEUS.ttf"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
@@ -255,7 +255,7 @@ end
 --- The test panel's What's new: a real letter's way in, for nobody's news (Debug.lua).
 function GK.NewsForTest() return Add("news", { sample = true }, true) end
 
---- /grudge test: one of each, so the look can be judged without a fight. Marked as samples: their
+--- /pgrudge test: one of each, so the look can be judged without a fight. Marked as samples: their
 --- buttons do nothing and they count for nothing.
 function GK.SampleLetters()
     local me = LIB.Me() or "you"
@@ -375,7 +375,7 @@ end
 -- "isteden for parchment for nye endringer i addonen, lag en standard frame som følger stilen valgt i settings, med
 -- bronze rammen osv fra spillet (samme som add to kill order) med fin punkliste osv og mer som vanlig patch notes ...
 -- jeg vil ha Patch notes og noe mer forklarende under noen punkter om det trengs" (the owner, 2026-11-23). An update's
--- letter by the icon still says there is news; opening it opens these. /grudge news opens the latest.
+-- letter by the icon still says there is news; opening it opens these. /pgrudge news opens the latest.
 -- { version, date, { { heading, { { lead, text, more } ... } } ... }, button }: more is the line under a point, when
 -- it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med en 'open settings'
 -- knapp som kan sende de til settings", the owner, 2026-11-24).
@@ -431,7 +431,7 @@ local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 +
     math.floor(c[3] * 255 + 0.5)) end
 
 local function BuildNotes()
-    local f = GK.MakeFrameSheet("GrudgekeeperPatchNotes", NOTES_W, NOTES_H, "Grudgekeeper")
+    local f = GK.MakeFrameSheet("GrudgekeeperPublicPatchNotes", NOTES_W, NOTES_H, "Grudgekeeper Public")
     f.head = f:CreateFontString(nil, "ARTWORK")
     f.head:SetPoint("TOPLEFT", 26, -34)
     f.sub = f:CreateFontString(nil, "ARTWORK")
@@ -1200,7 +1200,7 @@ local sheets = {}
 --- sheet with f.ownDrag set (the Death Note's share sheet: "movable separate from the rest of the window", the
 --- user, 2026-11-27).
 local function Dragged(f)
-    local win = f.onLedger and not f.ownDrag and _G.GrudgekeeperFrame
+    local win = f.onLedger and not f.ownDrag and _G.GrudgekeeperPublicFrame
     if win and win:IsShown() then return win end
     return f
 end
@@ -1476,7 +1476,7 @@ end
 --- (2026-11-06). Without the ledger, high in the middle. Anchored by its top either way, so a sheet that
 --- grows grows downward.
 function GK.PlaceSheet(f)
-    local win = _G.GrudgekeeperFrame
+    local win = _G.GrudgekeeperPublicFrame
     f:ClearAllPoints()
     f.onLedger = (win and win:IsShown()) and true or nil
     if f.onLedger then
@@ -1565,7 +1565,7 @@ end
 
 local function BuildLetter()
     local L = LAYOUT
-    local f = LetterSheet("GrudgekeeperLetter", L)
+    local f = LetterSheet("GrudgekeeperPublicLetter", L)
     f.layout = L
     -- where the writing starts: the title beside the face, to the right margin (an order's short of its level);
     -- the words under both
@@ -1957,7 +1957,7 @@ function GK.StartLetters(fresh)
     LIB.On("PLAYER_ENTERING_WORLD", PlaceChanged)
     LIB.On("ZONE_CHANGED_NEW_AREA", PlaceChanged)
     -- An open letter follows changes to its order (taken, paid, closed), and its pile a letter landing.
-    LIB.Listen("GRUDGEKEEPER_CHANGED", function()
+    LIB.Listen("GKPUBLIC_CHANGED", function()
         local L = index and GK.char.letters[index]
         if not (L and win and win:IsShown()) then return end
         if win.dragging then win.stale = true return end   -- when it is let go (BuildLetter)

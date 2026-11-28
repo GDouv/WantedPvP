@@ -1,17 +1,18 @@
 ## Interface: 16001
-## Title: Grudgekeeper
-## Notes: Keep score of your world PvP: who you killed, who killed you and how often. A guild leaderboard, and kill orders with a bounty that arrive as sealed letters, with a warning when their target is near.
-## Author: vebjorn
-## Version: 1.14.0
-## IconTexture: Interface\AddOns\Grudgekeeper\Media\icon
-## SavedVariables: GrudgekeeperDB
-## SavedVariablesPerCharacter: GrudgekeeperCharDB
-## AddonCompartmentFunc: Grudgekeeper_OnAddonCompartmentClick
-## AddonCompartmentFuncOnEnter: Grudgekeeper_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: Grudgekeeper_OnAddonCompartmentLeave
+## Title: Grudgekeeper Public
+## Notes: Grudgekeeper for everyone, not only your guild: who you killed, who killed you and how often, a public leaderboard, and kill orders with a bounty, shared on a hidden public channel by every player who runs it. A fork of Grudgekeeper by vebjorn (MIT).
+## Author: vebjorn (Grudgekeeper); public fork
+## Version: 1.0.5
+## X-Based-On: Grudgekeeper 1.14.0
+## IconTexture: Interface\AddOns\GrudgekeeperPublic\Media\icon
+## SavedVariables: GrudgekeeperPublicDB
+## SavedVariablesPerCharacter: GrudgekeeperPublicCharDB
+## AddonCompartmentFunc: GrudgekeeperPublic_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: GrudgekeeperPublic_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: GrudgekeeperPublic_OnAddonCompartmentLeave
 ## Category: PvP
 ## X-Category: PvP
-## X-Website: https://github.com/vBaustad/Grudgekeeper
+## X-Original: Grudgekeeper by vebjorn, https://github.com/vBaustad/Grudgekeeper
 ## X-License: MIT
 
 Libs\LibStub\LibStub.lua
@@ -26,6 +27,7 @@ Libs\LibForever-1.0\Maps.lua
 Libs\LibForever-1.0\Windows.lua
 
 Core\Core.lua
+Core\Public.lua
 Core\Alts.lua
 Core\Sightings.lua
 Core\Kills.lua
@@ -59,4 +61,4 @@ UI\Inspect.lua
 UI\MapPins.lua
 UI\MapPins.xml
 UI\Options.lua
-# the test panel (/grudge debug) and the store page's pictures (/grudge shots): ours, not in the download
+# the test panel (/pgrudge debug) and the store page's pictures (/pgrudge shots): ours, not in the download

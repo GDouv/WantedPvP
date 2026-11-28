@@ -9,13 +9,13 @@
 --   warnings            only when asked: a Shame player near (off), a Shame player joining your group
 --                       (on), a Kudos one (a chat line, off)
 -- It also wraps a few functions of the other files (docs/guild-grudge-merge.md, H7): the poster and
--- record cards, the tooltip line and /grudge. Each wrapper calls the
+-- record cards, the tooltip line and /pgrudge. Each wrapper calls the
 -- original, and changes nothing unless its own setting or a notes command asks.
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 local Secret = GK.Secret
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local COL_RIGHT = 332                    -- Window.lua's right-hand column: the page's width less 36
 
 local ORDER = { "watch", "kudos" }
@@ -559,7 +559,7 @@ local function SayOnSheet(why)
 end
 
 local function BuildSheet()
-    local f = GK.MakeFrameSheet("GrudgekeeperNoteSheet", SHEET_W, 360, "Grudgekeeper notes")
+    local f = GK.MakeFrameSheet("GrudgekeeperPublicNoteSheet", SHEET_W, 360, "Grudgekeeper notes")
     sheet = f
     f.head = GK.FrameHead(f, SHEET_W)
     f.name, f.info = f.head.name, f.head.info
@@ -1035,10 +1035,10 @@ end
 -- Slash commands
 -- ---------------------------------------------------------------------------
 local USAGE = {
-    note = "Usage: /grudge note [first surname] <text> - with no name, a note on your target.",
-    watch = "Usage: /grudge shame <first> <surname> [text] - or just a note, for your target.",
-    kudos = "Usage: /grudge kudos <first> <surname> [text] - or just a note, for your target.",
-    move = "Usage: /grudge move <first> <surname> shame|kudos|none - or without a name, your target.",
+    note = "Usage: /pgrudge note [first surname] <text> - with no name, a note on your target.",
+    watch = "Usage: /pgrudge shame <first> <surname> [text] - or just a note, for your target.",
+    kudos = "Usage: /pgrudge kudos <first> <surname> [text] - or just a note, for your target.",
+    move = "Usage: /pgrudge move <first> <surname> shame|kudos|none - or without a name, your target.",
 }
 local MOVES = { watch = "watch", shame = "watch", kudos = "kudos", none = false, off = false, remove = false }
 
@@ -1059,7 +1059,7 @@ end
 --- that name already. Forever names are two words, "First Surname". Returns { key, text, list, clear } or
 --- nil and the usage line.
 function GK.ParseNotesCommand(cmd, rest, target, known)
-    if cmd == "shame" then cmd = "watch" end    -- /grudge shame is what the player sees, watch still works
+    if cmd == "shame" then cmd = "watch" end    -- /pgrudge shame is what the player sees, watch still works
     rest = strtrim(rest or "")
     local w = Words(rest)
     local function Named() return GK.KeyOf(w[1] .. " " .. w[2]) end
@@ -1106,7 +1106,7 @@ function GK.RunNotesCommand(cmd, rest)
     elseif cmd == "import" then
         local counts, why = GK.ImportGuildGrudge(strtrim(rest or ""):lower() == "force")
         if not counts then
-            Say(why == "done" and "Guild Grudge's notes are taken over already - /grudge import force does it again."
+            Say(why == "done" and "Guild Grudge's notes are taken over already - /pgrudge import force does it again."
                 or why == "nothing to import" and "Guild Grudge has nothing saved here - is it enabled?"
                 or "Not ready yet - try again in a moment.")
         end
@@ -1134,22 +1134,22 @@ function GK.RunNotesCommand(cmd, rest)
 end
 
 local OURS = { note = true, watch = true, shame = true, kudos = true, move = true, notes = true, import = true }
--- what Core.lua's /grudge answers itself; anything else it meets it answers with its help
+-- what Core.lua's /pgrudge answers itself; anything else it meets it answers with its help
 local CORE = { orders = true, hitlist = true, board = true, leaderboard = true, post = true, letters = true,
     read = true, test = true, notice = true, options = true, settings = true, debug = true, guild = true,
     spree = true, arrange = true }
 
 local function PrintHelp()
-    print("  /grudge note [first surname] <text>  - write a note on a player (no name: your target)")
-    print("  /grudge shame <first> <surname> [text]  - put a player on your Shame list")
-    print("  /grudge kudos <first> <surname> [text]  - put a player on your Kudos list")
-    print("  /grudge move <first> <surname> shame|kudos|none  - move your mark on a player")
-    print("  /grudge notes  - open the Shame page (/grudge kudos opens Kudos)")
-    print("  /grudge import  - take over Guild Grudge's notes (import force: again)")
+    print("  /pgrudge note [first surname] <text>  - write a note on a player (no name: your target)")
+    print("  /pgrudge shame <first> <surname> [text]  - put a player on your Shame list")
+    print("  /pgrudge kudos <first> <surname> [text]  - put a player on your Kudos list")
+    print("  /pgrudge move <first> <surname> shame|kudos|none  - move your mark on a player")
+    print("  /pgrudge notes  - open the Shame page (/pgrudge kudos opens Kudos)")
+    print("  /pgrudge import  - take over Guild Grudge's notes (import force: again)")
 end
 
-local coreSlash = SlashCmdList.GRUDGEKEEPER
-SlashCmdList.GRUDGEKEEPER = function(msg)
+local coreSlash = SlashCmdList.GRUDGEKEEPERPUB
+SlashCmdList.GRUDGEKEEPERPUB = function(msg)
     local cmd, rest = strtrim(msg or ""):match("^(%S+)%s*(.*)$")
     cmd = cmd and cmd:lower()
     if cmd and OURS[cmd] then
@@ -1168,8 +1168,8 @@ LIB.On("PLAYER_LOGIN", function()
     if not (GK.db and GK.char) then return end
     -- /gg, for Guild Grudge's players; never when Guild Grudge is there to answer to it
     if not (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("GuildGrudge")) then
-        SLASH_GRUDGEKEEPERGG1 = "/gg"
-        SlashCmdList.GRUDGEKEEPERGG = function(msg) SlashCmdList.GRUDGEKEEPER(msg) end
+        SLASH_GRUDGEKEEPERPUBGG1 = "/gg"
+        SlashCmdList.GRUDGEKEEPERPUBGG = function(msg) SlashCmdList.GRUDGEKEEPERPUB(msg) end
     end
     if Menu and Menu.ModifyMenu then
         -- pcall: a menu tag this client doesn't have must not stop the others
@@ -1192,7 +1192,7 @@ LIB.On("PLAYER_LOGIN", function()
     LIB.On("PLAYER_TARGET_CHANGED", function() Look("target") end)
     LIB.On("UPDATE_MOUSEOVER_UNIT", function() Look("mouseover") end)
     LIB.On("GROUP_ROSTER_UPDATE", GK.CheckNotesGroup)
-    LIB.Listen("GRUDGEKEEPER_CHANGED", RefreshPlates)
+    LIB.Listen("GKPUBLIC_CHANGED", RefreshPlates)
     fighting = InCombatLockdown() and true or false  -- a /reload can land in a fight
     local function Fight(on)
         fighting = on
@@ -1202,6 +1202,6 @@ LIB.On("PLAYER_LOGIN", function()
     LIB.On("PLAYER_REGEN_ENABLED", function() Fight(false) end)
     -- a frame later, as the game's own plate hears the same event and only then shows its icon
     LIB.On("RAID_TARGET_UPDATE", function()
-        if next(marked) then LIB.Debounce("GrudgekeeperRaidIcon", 0, RefreshPlates) end
+        if next(marked) then LIB.Debounce("GrudgekeeperPublicRaidIcon", 0, RefreshPlates) end
     end)
 end)

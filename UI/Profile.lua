@@ -634,7 +634,7 @@ end
 -- factions), nor a guildie (their score is on the board).
 --   A;1;nonce                                           the ask
 --   R;1;nonce;points;kills;deaths;assists;best streak   the answer
-local PROFILE_PREFIX = "GKProfile"
+local PROFILE_PREFIX = "GKPubProfile"
 local ASK_GAP = 60            -- the same player asked once a minute at most, however often their profile opens
 local ANSWER_WAIT = 10        -- an answer counts this long after the ask
 local MAX_ANSWERS = 5         -- answers we give in a minute, to anyone: the asks past them go unanswered
@@ -788,7 +788,8 @@ function GK.StrangerCard(key, look)
     end
     local sub = (title and guild) and (title .. " \194\183 " .. guild) or title or guild or ""
     d.rich = { head = GK.Show(key), sub = sub, info = info,
-        kicker = LIB.KnownGuildie(key) and "Your guild" or "Not in your guild",
+        kicker = LIB.IsGuildie(key) and "Your guild" or (GK.IsPublicMember(key) and "Grudgekeeper Public")
+            or "Not in your guild",
         tiles = { { Tile(h and h.p), "Points" }, { Tile(h and h.k), "Kills" }, { Tile(h and h.d), "Deaths" },
             { Tile(h and h.a), "Assists" } },
         sections = {} }
@@ -816,7 +817,7 @@ local function FillProfile()
 end
 
 local function BuildProfile()
-    profile = GK.MakeFrameSheet("GrudgekeeperProfile", PAGE_W + 10, PAGE_H + 60, "Grudgekeeper")
+    profile = GK.MakeFrameSheet("GrudgekeeperPublicProfile", PAGE_W + 10, PAGE_H + 60, "Grudgekeeper Public")
     profile.page = CreateFrame("Frame", nil, profile)
     profile.page:SetSize(PAGE_W, PAGE_H)
     profile.page:SetPoint("TOP", 2, -22)
@@ -830,7 +831,7 @@ local function BuildProfile()
         if spec then GK.ShowInLedger(spec) end
     end)
     profile.open = open
-    LIB.Listen("GRUDGEKEEPER_CHANGED", function() if profile:IsShown() then FillProfile() end end)
+    LIB.Listen("GKPUBLIC_CHANGED", function() if profile:IsShown() then FillProfile() end end)
     GK.OnLook(function() if profile:IsShown() then FillProfile() end end)
 end
 

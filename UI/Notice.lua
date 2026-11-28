@@ -1,7 +1,7 @@
 -- Grudgekeeper - the notice: a small sealed letter that says something came, the way the game's own
 -- envelope says you have mail - but on its own, wherever you put it, not on the minimap. It fades in
 -- and blinks when a letter lands, then rests with a faint glow until you read it. Click it to read,
--- right-click for the hitlist, drag it anywhere; /grudge notice shows it to place it without waiting
+-- right-click for the hitlist, drag it anywhere; /pgrudge notice shows it to place it without waiting
 -- for mail. When the target of a kill order is near it glows red, with its sound, one short line under
 -- it and a bubble over it that a click targets them from; when a guildie sees them, the line alone says who
 -- saw them where. That is the only warning Grudgekeeper gives: nothing opens in the middle of the screen.
@@ -10,7 +10,7 @@ local ADDON, GK = ...
 local SIZE = 46
 local WARN_FOR = 12              -- seconds the red glow and the line stay
 local NEAR_SOUND_GAP = 600       -- the near sound plays for one player (or guild) at most this often
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local btn
 local warnUntil = 0
 local placing = false            -- shown to be dragged into place, letters or not
@@ -78,7 +78,7 @@ local function Tooltip(self)
 end
 
 local function Build()
-    btn = CreateFrame("Button", "GrudgekeeperNotice", UIParent)
+    btn = CreateFrame("Button", "GrudgekeeperPublicNotice", UIParent)
     btn:SetSize(SIZE, SIZE)
     btn:SetFrameStrata("MEDIUM")
     btn:SetClampedToScreen(true)
@@ -236,7 +236,7 @@ function GK.NoticeUpdate(landed, silent, fading)
     if not GK.char then return end
     if not btn then Build() end
     -- in a battleground the letter is out of sight, and silent (GK.InBattleground); Letters.lua shows it
-    -- again as you leave. Placing it (/grudge notice) still shows it: that is the player's own ask.
+    -- again as you leave. Placing it (/pgrudge notice) still shows it: that is the player's own ask.
     if GK.InBattleground() and not placing then
         btn.breathe:Stop()
         btn.vanish:Stop()
@@ -300,7 +300,7 @@ function GK.NoticeUpdate(landed, silent, fading)
     end
 end
 
---- Show the letter to be dragged into place, letters or not (/grudge notice, the settings page).
+--- Show the letter to be dragged into place, letters or not (/pgrudge notice, the settings page).
 --- reset: back to where it starts.
 function GK.PlaceNotice(reset)
     if not btn then Build() end
@@ -365,7 +365,7 @@ local function TargetMacro(name)
 end
 
 local function BuildBubble()
-    bubble = CreateFrame("Frame", "GrudgekeeperNearBubble", btn, "BackdropTemplate")
+    bubble = CreateFrame("Frame", "GrudgekeeperPublicNearBubble", btn, "BackdropTemplate")
     bubble:SetSize(BUBBLE_W, BUBBLE_H)
     bubble:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", 18, -2)
     bubble:SetFrameLevel(btn:GetFrameLevel() + 6)
@@ -410,7 +410,7 @@ end
 local HideBubble
 
 local function BuildClicker()
-    clicker = CreateFrame("Button", "GrudgekeeperTargetButton", UIParent, "SecureActionButtonTemplate")
+    clicker = CreateFrame("Button", "GrudgekeeperPublicTargetButton", UIParent, "SecureActionButtonTemplate")
     clicker:SetFrameStrata("HIGH")
     -- both: the game's secure button acts on the press or the release, as the player's settings say
     clicker:RegisterForClicks("AnyUp", "AnyDown")

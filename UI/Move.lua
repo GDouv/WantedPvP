@@ -1,5 +1,5 @@
 -- Grudgekeeper - moving what comes up on the screen by itself: the letter icon (with the warning line and
--- the bubble that hang from it), the splash and the toasts. /grudge arrange (move is the notes'
+-- the bubble that hang from it), the splash and the toasts. /pgrudge arrange (move is the notes'
 -- command, moving a mark between lists), or Arrange on screen in the settings (which close for it, and
 -- open again at Done), shows each where it stands, a sample where there is nothing to show, with a
 -- frame and its name over it: drag it where you want it, right-click it to put it back. Done or Escape
@@ -75,7 +75,7 @@ end
 local Close
 
 local function BuildBar()
-    bar = CreateFrame("Frame", "GrudgekeeperMoveBar", UIParent, "BackdropTemplate")
+    bar = CreateFrame("Frame", "GrudgekeeperPublicMoveBar", UIParent, "BackdropTemplate")
     bar:SetSize(460, 70)
     bar:SetPoint("TOP", UIParent, "TOP", 0, -40)
     bar:SetFrameStrata("DIALOG")
@@ -106,7 +106,7 @@ local function BuildBar()
     end)
     -- Escape closes it, as any of our popups (and Done does the same)
     bar:SetScript("OnHide", function() if open then Close() end end)
-    if LIB.RegisterPopup then LIB.RegisterPopup(bar) else tinsert(UISpecialFrames, "GrudgekeeperMoveBar") end
+    if LIB.RegisterPopup then LIB.RegisterPopup(bar) else tinsert(UISpecialFrames, "GrudgekeeperPublicMoveBar") end
     -- A frame is made shown, so this Hide runs the OnHide above: the mover must not count as open yet
     -- (GK.OpenMover builds the bar first).
     bar:Hide()

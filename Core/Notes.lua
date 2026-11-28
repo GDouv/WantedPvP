@@ -28,7 +28,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local PREFIX = "GrudgeNotes"
+local PREFIX = "GKPubNotes"
 GK.NOTES_PREFIX = PREFIX
 local PROTO = 1
 local MAX_TEXT = 200
@@ -91,7 +91,7 @@ function GK.Medal(list, tag)
     for _, preset in ipairs(GK.TAGS[list]) do
         if tag == preset then name = tag:lower():gsub(" ", "_") end
     end
-    return "Interface\\AddOns\\Grudgekeeper\\Media\\" .. MEDAL_ART[list] .. name
+    return "Interface\\AddOns\\GrudgekeeperPublic\\Media\\" .. MEDAL_ART[list] .. name
 end
 
 --- The medals over a noted player's plate: tags is every tag they got (newest first), counts = { [tag] = how
@@ -281,8 +281,8 @@ local function Pump()
             liveWaiting[e.ident] = nil
         end
         -- The test panel (Debug.lua) is open: what its buttons do stays on this client.
-        if not GK.testMode and IsInGuild() and current and e.guild == current then
-            LIB.Send(PREFIX, e.text, "GUILD")
+        if not GK.testMode and GK.InCommunity() and current and e.guild == current then
+            GK.PublicSend(PREFIX, e.text)
             sentNow = sentNow + 1
         end
     end
@@ -348,7 +348,7 @@ end
 
 local function Send(text)
     local guild = LIB.GuildKey()
-    if GK.testMode or not IsInGuild() or not guild then return false end
+    if GK.testMode or not GK.InCommunity() or not guild then return false end
     Enqueue(text, guild)
     Kick()
     return true
@@ -692,7 +692,7 @@ local function WriteMark(key, list, also)
     return true
 end
 
---- Put the player on this list of mine and no other, or take them off all mine (list nil): /grudge move.
+--- Put the player on this list of mine and no other, or take them off all mine (list nil): /pgrudge move.
 function GK.SetMark(key, list)
     return WriteMark(key, list, nil)
 end
@@ -775,6 +775,9 @@ end
 --- May I put a guild on watch, or take it off? An officer or the guild master; the game says which of
 --- them we are, and nobody else (C_GuildInfo.IsGuildOfficer, IsGuildLeader: no unit, no secret).
 function GK.CanWatchGuild()
+    -- Grudgekeeper Public: nobody is an officer of a public channel, so the guild on watch is each player's own
+    -- choice, kept on this client and never sent (GK.WatchGuild, OnGuildWatch, OwnRecords)
+    if true then return true end
     local info = C_GuildInfo
     if info and info.IsGuildOfficer then
         local ok, officer = pcall(info.IsGuildOfficer)
@@ -812,7 +815,6 @@ function GK.WatchGuild(name, on)
     -- guild on watch, in any case
     if (on and current == name) or (not on and not GK.SameGuild(current, name)) then return true end
     if not Put.Watch({ name = on and name or nil, by = me, ts = NextTs(Watch()) }) then return false end
-    Send(Encode.W(Watch()))
     GK.Changed()
     return true
 end
@@ -1030,6 +1032,8 @@ end
 --- The watch, from the officer who set it or passed on by anyone (it is the guild's). Who set it is the
 --- field after; with none, the sender. An older word never undoes a newer one.
 local function OnGuildWatch(sender, f)
+    -- Grudgekeeper Public: anyone could set everyone's watch on a public channel; it stays each player's own
+    if true then return false end
     local ts, del = Ts(f[4]), f[5] == "1"
     local name = GuildName(f[3])
     if not ts or (not del and not name) then return false end
@@ -1065,8 +1069,7 @@ local function OwnRecords()
         end
     end
     -- the watched guild, whoever set it: it is the guild's, and so outlives its officer logging out
-    local w = Watch()
-    if w then add(w.ts, Encode.W(w)) end
+    -- (Grudgekeeper Public: the watch is never sent, see GK.CanWatchGuild)
     table.sort(out, function(a, b)
         if a.ts ~= b.ts then return a.ts > b.ts end
         return a.text < b.text
@@ -1084,7 +1087,7 @@ GK.NotesOwnRecords = OwnRecords
 --- Queue a snapshot of my own records, bound to the guild we are in now. false when we can't say which.
 QueueSnapshot = function()
     local guild = LIB.GuildKey()
-    if GK.testMode or not IsInGuild() or not guild then return false end
+    if GK.testMode or not GK.InCommunity() or not guild then return false end
     for _, rec in ipairs(OwnRecords()) do Enqueue(rec.text, guild, true) end
     Kick()
     return true
@@ -1097,7 +1100,7 @@ end
 --- when part of one has gone, the one who asks missed its start: one more snapshot follows the first,
 --- and any number of asks share it. false when nothing can be sent.
 function GK.NotesBroadcast()
-    if GK.testMode or not IsInGuild() or not LIB.GuildKey() then return false end
+    if GK.testMode or not GK.InCommunity() or not LIB.GuildKey() then return false end
     if bulkQueued > 0 then
         if bulkSent > 0 then followUp = true end
         return true
@@ -1125,7 +1128,7 @@ end
 local HANDLERS = { N = OnNote, L = OnMark, V = OnVote, W = OnGuildWatch, Q = OnAsk }
 
 local function OnMessage(_, text, dist, sender)
-    if dist ~= "GUILD" or type(text) ~= "string" or #text > 600 or not (GK.char and GK.db) then return end
+    if dist ~= "CHANNEL" or type(text) ~= "string" or #text > 600 or not (GK.char and GK.db) then return end
     sender = GK.PlayerKey(sender)                  -- by name alone, whatever realm the lib gave it (GK.Lib)
     if type(sender) ~= "string" or sender == "" or sender == LIB.Me() then return end
     local f = Split(text)
@@ -1211,15 +1214,15 @@ LIB.On("PLAYER_LOGIN", function()
     if not (GK.db and GK.char) then return end
     queueGuild = LIB.GuildKey()
     -- not while the test panel or the screenshots stand in for the guild: see GK.StartGuild (Guild.lua)
-    LIB.RegisterComm(PREFIX, function(...)
+    GK.PublicRegister(PREFIX, function(...)
         if not GK.testMode then OnMessage(...) end
     end)
-    -- the question waits for the guild's name, which can come a little after login
+    -- Grudgekeeper Public: the question waits until we are on the community channel (Public.lua)
     local function Ask(tries)
-        if not Send(Encode.Q()) and IsInGuild() and not GK.testMode and tries < 6 then
+        if not Send(Encode.Q()) and not GK.testMode and tries < 6 then
             C_Timer.After(10, function() Ask(tries + 1) end)
         end
     end
-    C_Timer.After(10, function() Ask(1) end)
+    GK.WhenPublicReady(function() C_Timer.After(5, function() Ask(1) end) end)
     C_Timer.After(20, GK.PruneNotes)
 end)

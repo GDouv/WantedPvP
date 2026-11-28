@@ -150,7 +150,7 @@ function GK.StartAlts()
     GK.WriteAltCopy()
     if not listening then
         listening = true
-        LIB.Listen("GRUDGEKEEPER_CHANGED", GK.WriteAltCopy)
+        LIB.Listen("GKPUBLIC_CHANGED", GK.WriteAltCopy)
     end
 end
 

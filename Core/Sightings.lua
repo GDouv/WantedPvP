@@ -207,8 +207,8 @@ end
 -- The kill order's own seal, not a bare skull: the raid marker "skull" sits over nameplates too. A
 -- Tracked enemy gets its sister, black wax with an eye (the owner's generated art, 2026-11-12; Blizzard's
 -- Evil Eye icon stood in for it on the first day).
-local SEAL_MARK = "Interface\\AddOns\\Grudgekeeper\\Media\\mark"
-local EYE_MARK = "Interface\\AddOns\\Grudgekeeper\\Media\\eye"
+local SEAL_MARK = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\mark"
+local EYE_MARK = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\eye"
 
 --- The kill order's seal over a plate, or for one of your Tracked the eye in its place (an order on them
 --- wins: the seal says more).
@@ -693,7 +693,7 @@ function GK.StartSightings()
     LIB.On("PLAYER_TARGET_CHANGED", function() GK.See("target") end)
     LIB.On("UPDATE_MOUSEOVER_UNIT", function() GK.See("mouseover") end)
     -- Once per burst of changes (GK.Changed gathers them); RefreshMarks itself skips unless orders changed.
-    LIB.Listen("GRUDGEKEEPER_CHANGED", RefreshMarks)
+    LIB.Listen("GKPUBLIC_CHANGED", RefreshMarks)
 end
 
 --- What was seen longer ago than anything reads it (SEEN_FOR) is dropped, and so are warnings and

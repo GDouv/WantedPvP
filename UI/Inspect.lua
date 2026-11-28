@@ -14,7 +14,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 -- The ledger's card laid out for the Inspect window's inside, about 332 x 395 units, at the ledger's
 -- own type sizes (see DETAIL in Window.lua).
 local LAYOUT = { w = 332, face = 78, faceX = 58, faceY = 64, bigY = 108, bigSize = 24, titleX = 110,
@@ -152,7 +152,7 @@ local function Build()
     local ok, t = pcall(CreateFrame, "Frame", nil, InspectFrame.ModeTabs or InspectFrame, "LargeSideTabButtonTemplate")
     if not ok or not t then return end            -- a client without the side tabs: no tab, nothing broken
     tab = t
-    tab.tooltipText = "Grudgekeeper"
+    tab.tooltipText = "Grudgekeeper Public"
     tab.Icon:SetTexture(MEDIA .. "icon")
     -- the icon as big as Blizzard's own: the template leaves its size to the window (Forever's XML)
     local ref = BlizzardTabs()[1]
@@ -182,7 +182,7 @@ local function Build()
     if InspectFrame.UpdateTabs then hooksecurefunc(InspectFrame, "UpdateTabs", Update) end   -- a new unit
     InspectFrame:HookScript("OnShow", Update)
     InspectFrame:HookScript("OnHide", Close)
-    LIB.Listen("GRUDGEKEEPER_CHANGED", function()
+    LIB.Listen("GKPUBLIC_CHANGED", function()
         if InspectFrame:IsShown() then Update() end
     end)
     Update()

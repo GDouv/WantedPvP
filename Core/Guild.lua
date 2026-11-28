@@ -74,7 +74,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local PREFIX = "Grudgekeeper"
+local PREFIX = "GKPublic"
 GK.PREFIX = PREFIX
 local PROTO = 1
 local MAX_OPEN_PER_POSTER = 10
@@ -100,7 +100,9 @@ local ORDER_DAYS = 7
 -- for three days, and only when nobody has an order on them and they had no automatic one today.
 -- The victim's client, because every client hears the deaths and only one must act on them.
 local AUTO_DAYS = 3
-local RAMPAGE_FOR, RAMPAGE_VICTIMS = 2 * 3600, 3
+-- Grudgekeeper Public: "us" is a whole server's players here, not one guild, so a rampage takes five of us
+-- (three in the original), or the automatic orders would never stop.
+local RAMPAGE_FOR, RAMPAGE_VICTIMS = 2 * 3600, 5
 local CAMP_FOR, CAMP_DEATHS = 30 * 60, 3
 local RECENT_PAIRS = 10                  -- deaths kept per enemy for the rules above, at most
 local KEEP_CLOSED = 14 * GK.DAY          -- withdrawn, expired and paid orders, then gone
@@ -153,8 +155,9 @@ end
 
 local function Send(text)
     -- The test panel (Debug.lua) is open: what its buttons do stays on this client.
-    if GK.testMode or not IsInGuild() then return false end
-    return LIB.Send(PREFIX, text, "GUILD")
+    -- Grudgekeeper Public: to the community channel, not the guild (Public.lua)
+    if GK.testMode or not GK.InCommunity() then return false end
+    return GK.PublicSend(PREFIX, text)
 end
 
 --- A zone as it may be sent: none outside Normal (GK.SharesPlace).
@@ -1117,7 +1120,7 @@ function GK.Fulfil(o, zone)
     -- and told as it happens, as a guildie's is (Announce.lua): the hunter had the letter alone, which waits
     -- for the fight to end, and nothing on the screen ("dukker det opp en splash eller noe?", the owner,
     -- 2026-11-16). Yours (mine = true): a splash.
-    LIB.Fire("GK_ORDER_DONE", me, o.helpers, o.n, (GK.Pot(o)), true, o.c)
+    LIB.Fire("GKP_ORDER_DONE", me, o.helpers, o.n, (GK.Pot(o)), true, o.c)
 end
 
 --- One line in guild chat, for the guildies who don't run Grudgekeeper. Chat sent as the player, so:
@@ -1259,7 +1262,7 @@ end
 --- Our row, a moment after the last change - or at once (now), as the login's does, ahead of its Q.
 function GK.SendBoard(now)
     if not GK.SharesScore() then return end
-    if now then SendBoardNow() else LIB.Debounce("GrudgekeeperBoard", 2, SendBoardNow) end
+    if now then SendBoardNow() else LIB.Debounce("GrudgekeeperPublicBoard", 2, SendBoardNow) end
 end
 
 --- The guild's tally of one enemy: who of us has killed them, and how often. Each killer reports
@@ -1506,7 +1509,8 @@ local function OnForget(sender, f)
 end
 
 --- Grudges' Killed us: who killed us, how often, and whom.
-function GK.NoteWanted(victim, key, c, r, l, times)
+--- at: when the death was (a death said again at a login), false for a count with no death behind it (V); nil: now.
+function GK.NoteWanted(victim, key, c, r, l, times, at)
     if not (victim and key) then return end
     local wanted = GK.Store().wanted
     local w = wanted[key]
@@ -1521,9 +1525,12 @@ function GK.NoteWanted(victim, key, c, r, l, times)
     if w.victims[victim] or Count(w.victims) < MAX_VICTIMS then w.victims[victim] = times end
     -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first; only
     -- the last two hours are ever asked about, so nothing older is kept.
+    -- Grudgekeeper Public: a death said again at a login keeps its own time. Stamped "now", old deaths heard at
+    -- login counted as the last two hours' and could post a rampage order that never happened.
+    if at == false then return end
     local recent = w.recent or {}
     recent[#recent + 1] = victim
-    recent[#recent + 1] = now
+    recent[#recent + 1] = math.min(tonumber(at) or now, now)
     w.recent = recent
     GK.PruneRecent(w, now)
 end
@@ -1716,7 +1723,7 @@ local function RankedUp(sender, before, r)
     if not at or GetTime() - at > RANKUP_WINDOW then return end
     scored[sender] = nil                          -- told once, whatever B comes after
     local title = GK.Title(r.p)
-    if title ~= GK.Title(before) then LIB.Fire("GK_RANKUP", sender, title, r.p, false, scoredZone[sender]) end
+    if title ~= GK.Title(before) then LIB.Fire("GKP_RANKUP", sender, title, r.p, false, scoredZone[sender]) end
 end
 
 local function Scored(sender, zone)
@@ -1738,6 +1745,7 @@ local function OnBoard(sender, f)
     ApplyAssists(r, f[20], f[21])
     if not r then return end
     r.via = nil
+    r.rb = nil             -- their own word now, not a copy someone passed on (Public.lua)
     local parts = ReadParts(f[22])
     if not parts then
         r.parts = nil
@@ -1778,6 +1786,7 @@ local function OnRelayedBoard(sender, f)
     if GK.Store().board[who] then return end
     local r = ApplyBoard(who, f, 1)
     if not r then return end
+    r.rb = sender          -- Grudgekeeper Public: who passed it on, so ignoring them takes it away (Public.lua)
     r.t = math.min(time(), Int(f[21], 0, 2 ^ 31) or time())
     ApplyAssists(r, f[22], f[23])
     -- field 24: the row's parts; empty for a row without, as its owner told it; "~" for one that came to
@@ -1812,20 +1821,20 @@ local function OnKill(sender, f)
         -- over on a death whose D we missed, and its milestones count again.
         local tier, key = GK.SpreeTier(spree)
         if tier and spree ~= before then
-            LIB.Fire("GK_SPREE", sender, spree, tier, false, key, zone)     -- where: a guildie's only in my zone
+            LIB.Fire("GKP_SPREE", sender, spree, tier, false, key, zone)     -- where: a guildie's only in my zone
             GK.SpreeNews("S", sender, { key = name, c = c, l = l }, zone, spree, tier)
         end
     end
     local tormented = GK.TormentorEnded(name)
     if tormented then
-        LIB.Fire("GK_TORMENTOR", sender, GK.Show(name), tormented, false, zone)
+        LIB.Fire("GKP_TORMENTOR", sender, GK.Show(name), tormented, false, zone)
         GK.SpreeNews("M", sender, { key = name, c = c, l = l }, zone, tormented)
     end
     -- their Revenge: field 14 says it was one, 15 how often that enemy has killed them, 10 how often they
     -- got that enemy (this kill too). Nothing from an older client, nor when a field does not read.
     local times, deaths = Int(f[10], 1, 1e6), Int(f[15], 0, 1e6)
     if f[14] == "1" and times and deaths then
-        LIB.Fire("GK_REVENGE", sender, GK.Show(name), times, deaths, false, name, c, zone)
+        LIB.Fire("GKP_REVENGE", sender, GK.Show(name), times, deaths, false, name, c, zone)
     end
 end
 
@@ -1852,7 +1861,7 @@ local function OnDeath(sender, f)
     local spree = lastSpree[sender]
     if spree then
         if spree >= GK.SPREE_MIN then
-            LIB.Fire("GK_SPREE_ENDED", sender, spree, GK.Show(name), false, zone)
+            LIB.Fire("GKP_SPREE_ENDED", sender, spree, GK.Show(name), false, zone)
             GK.SpreeNews("E", sender, { key = name, c = c, l = l }, zone, spree)
         end
         lastSpree[sender] = 0
@@ -1974,7 +1983,7 @@ local function OnFulfil(sender, f)
     -- for whatever tells it as it happens (Announce.lua). A guildie's, always: the F of our own kill finds
     -- the order closed already (GK.Fulfil), and so does one said a second time. Got with you there: yours
     -- too (mine), as it is on your profile below.
-    LIB.Fire("GK_ORDER_DONE", sender, o.helpers, o.n, (GK.Pot(o)), Helped(o) or nil, o.c, o.doneZone, GK.OrderConcerns(o) or nil)
+    LIB.Fire("GKP_ORDER_DONE", sender, o.helpers, o.n, (GK.Pot(o)), Helped(o) or nil, o.c, o.doneZone, GK.OrderConcerns(o) or nil)
     local me = LIB.Me()
     local share = (o.by == me and (o.reward or 0)) or (o.pot and o.pot[me]) or 0
     if o.by == me then SendOrder(o) end               -- the poster's word settles who was first
@@ -2149,10 +2158,8 @@ function GK.GuildOnline()
             heardOf = heardOf + 1
         end
     end
-    if GetNumGuildMembers then
-        local ok, _, n = pcall(GetNumGuildMembers)
-        if ok and type(n) == "number" and not GK.Secret(n) then online = n end
-    end
+    -- Grudgekeeper Public: the guild roster says nothing about the community; whoever the channel heard does
+    if GK.PublicOnline then online = GK.PublicOnline() end
     return math.max(heardOf, online)
 end
 
@@ -2240,10 +2247,10 @@ local function RaiseSlain(who, key, c, r, l, times)
     GK.NoteSlain(who, key, c, r, l, times)
 end
 
-local function RaiseWanted(who, key, c, r, l, times)
+local function RaiseWanted(who, key, c, r, l, times, at)
     local w = GK.Store().wanted[key]
     if w and (tonumber(w.victims[who]) or 0) >= times then return end
-    GK.NoteWanted(who, key, c, r, l, times)
+    GK.NoteWanted(who, key, c, r, l, times, at)
 end
 
 --- A line said again into the feed, by its time, unless we have it: one heard live within SAME_LINE of it, or the
@@ -2296,7 +2303,7 @@ local function OnCaughtUp(sender, f)
     GK.NoteEnemyGuild(name, f[10])
     local times = Int(f[11], 1, 1e6)
     if times and kind == "K" then RaiseSlain(sender, name, c, r, l, times) end
-    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times) end
+    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times, t) end
     FeedCaughtUp({ t = t, who = sender, kind = kind, n = name, c = c, l = l, z = GK.Clean(f[8], 40),
         p = kind == "K" and Int(f[12], 0, 100) or nil, late = true })
 end
@@ -2310,7 +2317,7 @@ local function OnTotals(sender, f)
     GK.NoteEnemyGuild(name, guild)
     local k, d = Int(f[8], 0, 1e6), Int(f[9], 0, 1e6)
     if k and k > 0 then RaiseSlain(sender, name, c, r, l, k) end
-    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d) end
+    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d, false) end
 end
 
 --- Ours, for the guildies who asked since our last answer: our kills and deaths since the earliest of them was
@@ -2531,7 +2538,7 @@ local HANDLERS = { B = OnBoard, Q = OnAsk, K = OnKill, H = OnAssist, D = OnDeath
     U = OnForget, G = OnCaughtUp, V = OnTotals }
 
 local function OnMessage(_, text, dist, sender)
-    if dist ~= "GUILD" or type(text) ~= "string" or #text > 600 or not GK.char then return end
+    if dist ~= "CHANNEL" or type(text) ~= "string" or #text > 600 or not GK.char then return end
     sender = GK.PlayerKey(sender)                  -- by name alone, whatever realm the lib gave it (GK.Lib)
     if not sender then return end
     Talked(sender)
@@ -2581,7 +2588,7 @@ end
 -- in no guild for a while after login; the ask used to go only at eight seconds, and then never.
 local asked = false
 local function Ask()
-    if asked or not IsInGuild() then return end
+    if asked or not GK.InCommunity() then return end
     asked = true
     -- our row first, then the ask: a guildie who answers has our parts by then, joined to the ones they
     -- had, and passes the whole back to us
@@ -2602,15 +2609,11 @@ function GK.StartGuild()
     -- real guildies on the made-up leaderboard and "#4 of 19, 22, 24" a few seconds apart (2026-11-10).
     -- Taken in, it went out with the made-up store when the panel closed anyway; a guildie's score and
     -- orders come again with their next send, or the answer to our next login.
-    LIB.RegisterComm(PREFIX, function(...)
+    GK.PublicRegister(PREFIX, function(...)
         if not GK.testMode then OnMessage(...) end
     end)
-    C_Timer.After(8, function()
-        GK.Sweep()
-        Ask()
-    end)
-    LIB.On("PLAYER_GUILD_UPDATE", function()
-        if not asked then C_Timer.After(5, Ask) end
-    end)
+    C_Timer.After(8, GK.Sweep)
+    -- Grudgekeeper Public: ask once we are on the community channel (Public.lua joins it a little after login)
+    GK.WhenPublicReady(function() C_Timer.After(3, Ask) end)
     C_Timer.NewTicker(600, GK.Sweep)
 end

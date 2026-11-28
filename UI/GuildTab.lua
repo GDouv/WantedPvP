@@ -61,7 +61,7 @@ local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 local Secret = GK.Secret
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 
 -- The game's tabs down the window's right edge, top to bottom (CommunitiesFrame.xml).
 local THEIR_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
@@ -740,11 +740,10 @@ end
 --- How many of the guild are in the game, in words; nothing when the game has not been told yet (the
 --- roster is the game's to ask for, and it has asked by the time its guild window is open).
 local function Online()
-    local ok, total, online = pcall(GetNumGuildMembers)
-    if not ok or type(total) ~= "number" or type(online) ~= "number" or Secret(total) or Secret(online) or total < 1 then
-        return ""
-    end
-    return ("%d of %d online"):format(online, total)
+    -- Grudgekeeper Public: the community heard in the last ten minutes (Public.lua), not the guild roster
+    local n = GK.PublicOnline and GK.PublicOnline() or 0
+    if not GK.InCommunity() then return "not on the channel yet" end
+    return ("%d heard lately"):format(n)
 end
 
 --- Where a score stands between two titles: the points your title starts at, and the next title's
@@ -771,8 +770,7 @@ end
 Fill = function()
     local you, orders, board = view.you, view.orders, view.board
     local me, c, week = LIB.Me(), GK.char, GK.Week()
-    local guild = GetGuildInfo and GetGuildInfo("player")
-    view.guild:SetText(type(guild) == "string" and not Secret(guild) and guild ~= "" and guild or "Your guild")
+    view.guild:SetText("Grudgekeeper Public")
     view.resets:SetText(WeekEnds())
     view.online:SetText(Online())
 
@@ -1049,7 +1047,7 @@ function GK.StartGuildTab()
         if name == "Blizzard_Communities" then Attach() end
     end)
     -- only while the page is up: a kill, an order or a score from the guild shows on it at once
-    LIB.Listen("GRUDGEKEEPER_CHANGED", function()
+    LIB.Listen("GKPUBLIC_CHANGED", function()
         if view and view:IsVisible() then Fill() end
     end)
     GK.OnLook(function()

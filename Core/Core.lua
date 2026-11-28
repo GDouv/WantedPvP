@@ -49,13 +49,10 @@ function Lib.FullName(name)
     return GK.PlayerKey(name)
 end
 
---- Our guild by its name alone: its realm went with every other one.
+--- Grudgekeeper Public: the shared store is the community's, not a guild's (Public.lua). Every place that asked
+--- "which guild's store" now gets the one community store, whatever guild the player is in, or none.
 function Lib.GuildKey()
-    if IsInGuild and not IsInGuild() then return nil end
-    local name = GetGuildInfo and GetGuildInfo("player")
-    if type(name) == "string" and name ~= "" then return name end
-    local theirs = REAL.GuildKey and REAL.GuildKey()
-    return theirs and Plain(theirs) or nil
+    return GK.PUBLIC_STORE or "Public"
 end
 
 --- The lib keeps its guildies and itself as "Name-Realm" (its realm remembered, LIB.Realm), or by the name alone
@@ -70,8 +67,11 @@ function Lib.IsMyStoredName(key)
     return REAL.IsMyStoredName(Theirs(key))
 end
 
+--- A guildie, or a player heard on the community channel (Public.lua): the ones whose whispers we trust.
 function Lib.KnownGuildie(key)
-    return type(key) == "string" and REAL.KnownGuildie(Theirs(key)) or false
+    if type(key) ~= "string" then return false end
+    if GK.IsPublicMember and GK.IsPublicMember(key) then return true end
+    return REAL.KnownGuildie(Theirs(key)) or false
 end
 
 function Lib.IsOnline(key)
@@ -98,7 +98,7 @@ local LIB = Lib
 -- The release, from the TOC. Its own name: GK.version is the count of changes (GK.Changed), and was
 -- this until 1.4.0 - the settings page and the help said "v" and that count.
 GK.addonVersion = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?"
-GK.TAG = "|cffc8281eGrudgekeeper|r"
+GK.TAG = "|cffc8281eGrudgekeeper Public|r"
 local TAG = GK.TAG
 
 -- Account settings; the settings page (Options.lua) says what each one does.
@@ -164,7 +164,10 @@ local defaults = {
     revengeMine = "splash",  -- your revenge: you got one who had killed you since you last got them
     revengeGuild = "off",    -- a guildie's: in a big guild somebody always has one
     grudgeMine = "toast",    -- you got one who led over you, no revenge: where you stand now (Announce.lua, GK_GRUDGE)
-    guildZoneOnly = false,   -- a guildie's only when they are in your zone
+    -- Grudgekeeper Public: the community is a whole server, so its toasts start held to your zone
+    guildZoneOnly = true,    -- a member's only when they are in your zone
+    communityCloseOnly = false, -- a member's only when they are in your guild or on your friends list (Announce.lua)
+    publicOff = false,       -- true: the public channel is left, nothing is shared or heard (Public.lua)
     -- The sounds, each side's its own under its page's Play sounds: "sounds bør være delt, settings for dine egne,
     -- settings for guildies. og hvis du unchecker 'Play sounds' bør alle ... bli skrudd av men også låse/grey out"
     -- (the owner, 2026-11-22). A master off leaves each box's own pick as it was, for when it is on again.
@@ -292,13 +295,13 @@ do
     local ORDERS_ONLY = All(GUILD, "off")
     ORDERS_ONLY.orderDone = "toast"
     GK.SEE = {
-        { id = "standard", name = "Standard", says = "Your big moments, the guild's biggest, and warnings.",
+        { id = "standard", name = "Standard", says = "Your big moments, the community's biggest, and warnings.",
           rows = Rows(MINE_ON, GUILD_STANDARD, WARN_STANDARD) },
-        { id = "all", name = "Everything", says = "Every moment of yours and the guild's, every warning.",
+        { id = "all", name = "Everything", says = "Every moment of yours and the community's, every warning.",
           rows = Rows(MINE_ON, All(GUILD, "toast"), All(WARN, "screen")) },
-        { id = "orders", name = "Kill orders", says = "Your moments. From the guild only kill orders fulfilled.",
+        { id = "orders", name = "Kill orders", says = "Your moments. From the community only kill orders fulfilled.",
           rows = Rows(MINE_ON, ORDERS_ONLY, WARN_STANDARD) },
-        { id = "mine", name = "Only mine", says = "Your moments and warnings. Nothing from the guild.",
+        { id = "mine", name = "Only mine", says = "Your moments and warnings. Nothing from the community.",
           rows = Rows(MINE_ON, All(GUILD, "off"), WARN_STANDARD) },
         { id = "warn", name = "Warnings only", says = "Who is near and who joins your group. No splashes or toasts.",
           rows = Rows(All(MINE, "off"), All(GUILD, "off"), WARN_STANDARD) },
@@ -1134,15 +1137,15 @@ end
 -- 2026-11-10: "ta de to ut. fjern warhorn"): a soundtrack's music has no place in a public package, and
 -- the game's own sounds below say "warning" well enough.
 local SOUND_FILES = {
-    { "makke", "Måkke ta med han", "Interface\\AddOns\\Grudgekeeper\\Media\\makke.mp3", guild = "YippYapp" },
+    { "makke", "Måkke ta med han", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\makke.mp3", guild = "YippYapp" },
     -- the Grudgekeeper calling out each spree tier (ElevenLabs, 2026-11-12). spree: offered for the spree
     -- announcements only, never for a target near or a Shame player: "lydene er kun for spree og slikt, ikke
     -- for normalt" (the owner, 2026-11-12)
-    { "voice_bloodied", "Voice: Bloodied", "Interface\\AddOns\\Grudgekeeper\\Media\\voice_bloodied.mp3", spree = true },
-    { "voice_merciless", "Voice: Merciless", "Interface\\AddOns\\Grudgekeeper\\Media\\voice_merciless.mp3", spree = true },
-    { "voice_butcher", "Voice: Butcher", "Interface\\AddOns\\Grudgekeeper\\Media\\voice_butcher.mp3", spree = true },
-    { "voice_reaper", "Voice: Reaper", "Interface\\AddOns\\Grudgekeeper\\Media\\voice_reaper.mp3", spree = true },
-    { "voice_grudgebound", "Voice: Grudgebound", "Interface\\AddOns\\Grudgekeeper\\Media\\voice_grudgebound.mp3",
+    { "voice_bloodied", "Voice: Bloodied", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_bloodied.mp3", spree = true },
+    { "voice_merciless", "Voice: Merciless", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_merciless.mp3", spree = true },
+    { "voice_butcher", "Voice: Butcher", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_butcher.mp3", spree = true },
+    { "voice_reaper", "Voice: Reaper", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_reaper.mp3", spree = true },
+    { "voice_grudgebound", "Voice: Grudgebound", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_grudgebound.mp3",
       spree = true },
 }
 -- A moment told on screen and the setting that is its sound, on or off (Announce.lua); a spree's step is spreeSound.
@@ -1436,7 +1439,7 @@ local changePending = false
 GK.version = 0
 local function FireChanged()
     changePending = false
-    LIB.Fire("GRUDGEKEEPER_CHANGED")
+    LIB.Fire("GKPUBLIC_CHANGED")
 end
 function GK.Changed()
     GK.version = GK.version + 1
@@ -1454,13 +1457,8 @@ local MAX_FOES, MAX_LOG = 400, 200
 --- it is a store of your own. While the client hasn't said which guild yet (early at login) it is the
 --- last one this character was in, so nothing lands in a store of its own for a minute.
 function GK.Store()
+    -- Grudgekeeper Public: always the community's store (Lib.GuildKey)
     local key = LIB.GuildKey()
-    -- "Guild-" is a guild key with no realm, from a lib or a session that had none (2026-11-20): never kept,
-    -- never used - it was a new empty store, and every order the guild passed on came again as a letter
-    if key and key:sub(-1) == "-" then key = nil end
-    if key then GK.char.guild = key
-    elseif IsInGuild() and type(GK.char.guild) == "string" and GK.char.guild:sub(-1) ~= "-" then key = GK.char.guild end
-    key = key or "-"
     local g = GK.db.guilds[key]
     if not g then
         g = { board = {}, orders = {}, wanted = {}, slain = {}, tormentors = {}, enemyGuilds = {}, feed = {}, people = {},
@@ -1617,52 +1615,53 @@ local function TooltipLines(add)
     add("Right-click: settings", 0.8, 0.8, 0.8)
 end
 
-function Grudgekeeper_OnAddonCompartmentClick(_, button) OnIconClick(button) end
-function Grudgekeeper_OnAddonCompartmentEnter(_, menuButton)
+function GrudgekeeperPublic_OnAddonCompartmentClick(_, button) OnIconClick(button) end
+function GrudgekeeperPublic_OnAddonCompartmentEnter(_, menuButton)
     GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
     TooltipLines(function(...) GameTooltip:AddLine(...) end)
     GameTooltip:Show()
 end
-function Grudgekeeper_OnAddonCompartmentLeave() GameTooltip:Hide() end
+function GrudgekeeperPublic_OnAddonCompartmentLeave() GameTooltip:Hide() end
 
 -- A minimap button of its own, straight through LibDBIcon: Grudgekeeper is not one of the YippYapp
 -- addons, so it doesn't sit behind their shared button.
-local ICON = "Interface\\AddOns\\Grudgekeeper\\Media\\minimap"
+local ICON = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\minimap"
 local function RegisterMinimap()
     local ldb, dbicon = LibStub("LibDataBroker-1.1", true), LibStub("LibDBIcon-1.0", true)
     if not (ldb and dbicon) then return end
-    local obj = ldb:GetDataObjectByName("Grudgekeeper")
-        or ldb:NewDataObject("Grudgekeeper", { type = "launcher", icon = ICON, label = "Grudgekeeper" })
+    local obj = ldb:GetDataObjectByName("Grudgekeeper Public")
+        or ldb:NewDataObject("Grudgekeeper Public", { type = "launcher", icon = ICON, label = "Grudgekeeper Public" })
     if not obj then return end
     obj.OnClick = function(_, button) OnIconClick(button) end
     obj.OnTooltipShow = function(tt) TooltipLines(function(...) tt:AddLine(...) end) end
-    if not dbicon:IsRegistered("Grudgekeeper") then dbicon:Register("Grudgekeeper", obj, GK.db.minimap) end
+    if not dbicon:IsRegistered("Grudgekeeper Public") then dbicon:Register("Grudgekeeper Public", obj, GK.db.minimap) end
 end
 
 function GK.SetMinimapShown(on)
     GK.db.minimap.hide = not on
     local dbicon = LibStub("LibDBIcon-1.0", true)
     if not dbicon then return end
-    if on then dbicon:Show("Grudgekeeper") else dbicon:Hide("Grudgekeeper") end
+    if on then dbicon:Show("Grudgekeeper Public") else dbicon:Hide("Grudgekeeper Public") end
 end
 
 local function Help()
     print(TAG .. " v" .. GK.addonVersion .. " commands:")
-    print("  /grudge  - open the window: kill orders, the leaderboard, your Death Note, grudges")
-    print("  /grudge post  - write a kill order on your target (no enemy targeted: it asks who)")
-    print("  /grudge letters  - read your letters")
-    print("  /grudge test  - four sample letters, to see what they look like")
-    print("  /grudge news  - the patch notes of this version")
-    print("  /grudge arrange  - put the letter icon, the splash and the toasts where you want them")
-    print("  /grudge spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
-    print("  /grudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
-    print("  /grudge options  - open the settings")
-    print("  /grudge guild  - officers: track an enemy guild by its name")
+    print("  /pgrudge  - open the window: kill orders, the leaderboard, your Death Note, grudges")
+    print("  /pgrudge post  - write a kill order on your target (no enemy targeted: it asks who)")
+    print("  /pgrudge letters  - read your letters")
+    print("  /pgrudge test  - four sample letters, to see what they look like")
+    print("  /pgrudge news  - the patch notes of this version")
+    print("  /pgrudge arrange  - put the letter icon, the splash and the toasts where you want them")
+    print("  /pgrudge spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
+    print("  /pgrudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
+    print("  /pgrudge options  - open the settings")
+    print("  /pgrudge guild  - track an enemy guild by its name (your own choice, not shared)")
+    if GK.PublicHelp then GK.PublicHelp() end
 end
 
-SLASH_GRUDGEKEEPER1 = "/grudge"
-SLASH_GRUDGEKEEPER2 = "/grudgekeeper"
-SlashCmdList.GRUDGEKEEPER = function(msg)
+SLASH_GRUDGEKEEPERPUB1 = "/pgrudge"
+SLASH_GRUDGEKEEPERPUB2 = "/grudgepublic"
+SlashCmdList.GRUDGEKEEPERPUB = function(msg)
     local cmd = strtrim((msg or ""):lower())
     if cmd == "" then
         GK.ToggleWindow()
@@ -1693,7 +1692,7 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         -- the guild on watch, typed in (Pick.lua): for an officer or the guild master, as on the ledger.
         -- Not "watch": that is the Shame list's word (NotesUI.lua)
         if GK.CanWatchGuild() then GK.OpenPicker("guild")
-        else print(TAG .. ": only an officer or the guild master can track a guild.") end
+        else print(TAG .. ": you cannot track a guild right now.") end
     elseif cmd == "owe" or cmd:match("^owe ") then
         -- the test panel's debt to a name and money you give, written in full at a mailbox (Debug.lua)
         if GK.TestOwe then GK.TestOwe(strtrim(msg or ""):sub(4)) else Help() end
@@ -1710,7 +1709,7 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
     end
 end
 
---- /grudge debug: what the addon can see right now, for telling us what this client allows.
+--- /pgrudge debug: what the addon can see right now, for telling us what this client allows.
 function GK.Debug()
     local inside, kind = IsInInstance()
     print(("%s debug: faction %s, guild %s, in instance %s (%s)"):format(TAG, tostring(UnitFactionGroup("player")),
@@ -1827,7 +1826,7 @@ local function Family(file, size, flags)
             members[#members + 1] = { alphabet = a[1], file = a[2][file] or a[3], height = size, flags = flags }
         end
         familyCount = familyCount + 1
-        local ok, made = pcall(CreateFontFamily, "GrudgekeeperFont" .. familyCount, members)
+        local ok, made = pcall(CreateFontFamily, "GrudgekeeperPublicFont" .. familyCount, members)
         family = ok and made or false
         families[id] = family
     end
@@ -2083,15 +2082,15 @@ end
 -- Startup
 -- ---------------------------------------------------------------------------
 LIB.On("PLAYER_LOGIN", function()
-    local fresh = GrudgekeeperDB == nil             -- a first install: no "what's new" (GK.DeliverNews)
-    MoveNotifications(GrudgekeeperDB)
-    MoveRevenge(GrudgekeeperDB)
-    GK.db = LIB.PrepareDB(GrudgekeeperDB, defaults, nil, 1)
+    local fresh = GrudgekeeperPublicDB == nil             -- a first install: no "what's new" (GK.DeliverNews)
+    MoveNotifications(GrudgekeeperPublicDB)
+    MoveRevenge(GrudgekeeperPublicDB)
+    GK.db = LIB.PrepareDB(GrudgekeeperPublicDB, defaults, nil, 1)
     GK.db.notifyV2 = true
-    GrudgekeeperDB = GK.db
+    GrudgekeeperPublicDB = GK.db
     GK.UseLook(GK.db.look)
-    GK.char = LIB.PrepareDB(GrudgekeeperCharDB, charDefaults, nil, 1)
-    GrudgekeeperCharDB = GK.char
+    GK.char = LIB.PrepareDB(GrudgekeeperPublicCharDB, charDefaults, nil, 1)
+    GrudgekeeperPublicCharDB = GK.char
     -- Ours for LibForever to remember this character's realm in, and to find it in our own old keys where the
     -- client names none (Forever's 1.60.1.71037, 2026-11-20: LIB.Realm). Before the store is first asked for.
     if LIB.RegisterSavedTable then
@@ -2136,6 +2135,9 @@ LIB.On("PLAYER_LOGIN", function()
         GK.db.modesSplit = true
     end
     GK.db.unitMenu = nil
+    -- Grudgekeeper Public 1.0.2: 1.0.0 and 1.0.1 started with every member's toasts from the whole server; each
+    -- account is moved to "only in my zone" once, and keeps what it picks after.
+    if not GK.db.publicZone102 then GK.db.guildZoneOnly, GK.db.publicZone102 = true, true end
     GK.ClaimPC(GK.char)
     GK.ForgetGoneSounds(GK.db)
     SplitSides(GK.db)                                -- after it: a None picked is a box off by then

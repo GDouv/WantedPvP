@@ -1,4 +1,4 @@
--- Grudgekeeper - the window (/grudge, the minimap button): the Grudgekeeper's ledger, a sheet of parchment
+-- Grudgekeeper - the window (/pgrudge, the minimap button): the Grudgekeeper's ledger, a sheet of parchment
 -- in the game's own frame (SettingsFrameTemplate, which Forever draws in bronze), as Guildhall's window is.
 --   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard, Death list,
 --   Grudges, News and You, then a step apart Shame and Kudos (NotesUI.lua adds those two lists).
@@ -15,7 +15,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local TITLE_FONT = "Fonts\\MORPHEUS.ttf"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 
@@ -1274,9 +1274,7 @@ do
 
     local function OurName()
         if GK.shotGuild then return GK.shotGuild end            -- the screenshot mode's made-up guild (Shots.lua)
-        local name = GetGuildInfo and GetGuildInfo("player")
-        if type(name) == "string" and name ~= "" and not GK.Secret(name) then return name end
-        return "Us"
+        return "Us"           -- Grudgekeeper Public: the community, not one guild
     end
 
     --- One banner, its top at the body's, its middle at x.
@@ -1389,7 +1387,7 @@ do
 
     --- The page, made the first time a guild on watch is looked at, over the card's own place.
     function Versus.Build(book, detail, back)
-        local page = CreateFrame("Frame", "GrudgekeeperVersus", book)
+        local page = CreateFrame("Frame", "GrudgekeeperPublicVersus", book)
         page:SetFrameLevel(detail:GetFrameLevel())
         page:SetAllPoints(detail)                    -- the card's rect, also while the card is hidden
         page:Hide()
@@ -1863,7 +1861,7 @@ local SHARE_W = 340
 --- Open the sheet that offers one Death Note for the account's characters on this side.
 function GK.OpenAltShare()
     if not altShare then
-        local f = GK.MakeFrameSheet("GrudgekeeperAltShare", SHARE_W, 236, "Combined Death Note?")
+        local f = GK.MakeFrameSheet("GrudgekeeperPublicAltShare", SHARE_W, 236, "Combined Death Note?")
         local function Para(colour, text, after, gap)
             local fs = f:CreateFontString(nil, "ARTWORK")
             Ink(fs, colour, TEXT_FONT, 12)
@@ -3194,13 +3192,13 @@ end
 local function Build()
     -- The game's own frame: its bronze edges, title bar and X. Its flat grey backdrop gives way to the
     -- parchment, where Guildhall puts its wood panel.
-    win = CreateFrame("Frame", "GrudgekeeperFrame", UIParent, "SettingsFrameTemplate")
+    win = CreateFrame("Frame", "GrudgekeeperPublicFrame", UIParent, "SettingsFrameTemplate")
     win:SetSize(OPEN.W, OPEN.H)
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:SetPoint("CENTER", 0, 30)
     if type(win.Bg) == "table" then win.Bg:Hide() end
-    if type(win.NineSlice) == "table" and win.NineSlice.Text then win.NineSlice.Text:SetText("Grudgekeeper") end
+    if type(win.NineSlice) == "table" and win.NineSlice.Text then win.NineSlice.Text:SetText("Grudgekeeper Public") end
     win.sheet = win:CreateTexture(nil, "BACKGROUND")       -- the look's background (Layout)
     win.sheet:SetPoint("TOPLEFT", 7, -18)
     win.sheet:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -3216,7 +3214,7 @@ local function Build()
     BuildDetail(win.detail)
     -- the settings' page (Options.lua draws on it): the whole frame, as their own window was, so what is
     -- on it sits where it sat there
-    win.settingsPage = CreateFrame("Frame", "GrudgekeeperSettings", win)
+    win.settingsPage = CreateFrame("Frame", "GrudgekeeperPublicSettings", win)
     win.settingsPage:SetFrameLevel(level + 3)
     win.settingsPage:SetAllPoints()
     win.settingsPage:Hide()
@@ -3762,4 +3760,4 @@ function GK.LedgerFrames()
 end
 
 -- Once per burst of changes (GK.Changed gathers them); Refresh returns at once while the book is shut.
-LIB.Listen("GRUDGEKEEPER_CHANGED", function() Refresh() end)
+LIB.Listen("GKPUBLIC_CHANGED", function() Refresh() end)

@@ -9,7 +9,7 @@
 -- fixes, from dakristia's vBaustad/Grudgekeeper#2.
 -- An enemy player a stranger, a guard or a mob finished: no PARTY_KILL names a killer of ours, but
 -- UNIT_DIED (or PLAYER_TARGET_DIED, for our target) says they died, and the meter holds our own damage on
--- them whoever landed the blow - it holds you and your group only, never the stranger (/grudge debug
+-- them whoever landed the blow - it holds you and your group only, never the stranger (/pgrudge debug
 -- meter, 2026-11-11). Any damage of ours makes it an assist too, its helper unknown ("jeg hjalp akkurat
 -- noen å drepe en horde men synes ikke i news? det var randoms", the owner, 2026-11-15).
 -- A death: the game's death recap names whoever landed the blow (the "You died" chat line carries its
@@ -134,30 +134,30 @@ function GK.RecordKill(v)
     if counts then
         local tier, key = GK.SpreeTier(c.spree)
         if tier then
-            LIB.Fire("GK_SPREE", LIB.Me(), c.spree, tier, true, key)
+            LIB.Fire("GKP_SPREE", LIB.Me(), c.spree, tier, true, key)
             GK.SpreeNews("S", LIB.Me(), v, zone, c.spree, tier)
         end
     end
     local tormented = GK.TormentorEnded(v.key)
     if tormented then
-        LIB.Fire("GK_TORMENTOR", LIB.Me(), GK.Show(v.key), tormented, true)
+        LIB.Fire("GKP_TORMENTOR", LIB.Me(), GK.Show(v.key), tormented, true)
         GK.SpreeNews("M", LIB.Me(), v, zone, tormented)
     end
     -- Revenge, told (Announce.lua): the kill that earns the revenge point, with where you stand now
-    if revenge then LIB.Fire("GK_REVENGE", LIB.Me(), GK.Show(v.key), f.k, f.d or 0, true, v.key, v.c)
+    if revenge then LIB.Fire("GKP_REVENGE", LIB.Me(), GK.Show(v.key), f.k, f.d or 0, true, v.key, v.c)
     -- One on your Death list: a toast of yours, no letter and nothing of it to the guild ("kanskje en toast? men
     -- ikke brev osv? kanskje revenge? bare sånn for info", the owner, 2026-11-22). A revenge is told as one, and
     -- a kill order's fulfilment as that.
     elseif #orders == 0 and GK.IsTracked and GK.IsTracked(v.key) then
-        LIB.Fire("GK_GRUDGE", GK.Show(v.key), f.k, f.d or 0, v.key, v.c, true)
+        LIB.Fire("GKP_GRUDGE", GK.Show(v.key), f.k, f.d or 0, v.key, v.c, true)
     -- One who still led over you, got again with no revenge in it (you got them last as well): where you stand
     -- now, or even - "en sånn notification om du dreper noen du har grudge mot? jevner ut score" (the owner,
     -- 2026-11-22). Revenge's splash already says where you stand, so never both.
-    elseif ledOver then LIB.Fire("GK_GRUDGE", GK.Show(v.key), f.k, f.d or 0, v.key, v.c) end
+    elseif ledOver then LIB.Fire("GKP_GRUDGE", GK.Show(v.key), f.k, f.d or 0, v.key, v.c) end
     GK.SendBoard()
     -- A new title, told on screen as a spree is (GK_RANKUP, Announce.lua). Its letter went on 2026-11-22: "siden vi
     -- har rankup splash osv, så trenger vi vel ikke brev om rankup" (the owner). No kill has a letter now.
-    if GK.Title(c.points) ~= titleBefore then LIB.Fire("GK_RANKUP", LIB.Me(), GK.Title(c.points), c.points, true) end
+    if GK.Title(c.points) ~= titleBefore then LIB.Fire("GKP_RANKUP", LIB.Me(), GK.Title(c.points), c.points, true) end
     if (#orders > 0 and GK.db.shotFulfil) or GK.db.shotEveryKill then GK.Shot(0.3) end
     GK.Changed()
 end
@@ -189,7 +189,7 @@ function GK.RecordAssist(v)
     GK.SendAssist(v, zone, points)
     GK.SendBoard()
     -- the points of an assist can cross a title as well as a kill's: told the same, with no letter
-    if GK.Title(c.points) ~= titleBefore then LIB.Fire("GK_RANKUP", LIB.Me(), GK.Title(c.points), c.points, true) end
+    if GK.Title(c.points) ~= titleBefore then LIB.Fire("GKP_RANKUP", LIB.Me(), GK.Title(c.points), c.points, true) end
     GK.Changed()
 end
 
@@ -214,7 +214,7 @@ local function Victim(target)
 end
 
 --- The names the meter may give our own rows: "First Surname" as it writes us ("Critical Mango",
---- /grudge debug meter, 2026-11-11), and the first name alone. UnitName gives the two apart on Forever
+--- /pgrudge debug meter, 2026-11-11), and the first name alone. UnitName gives the two apart on Forever
 --- (DECISIONS.md, 2026-09-26): matching on its first value alone, as the PR did, never found us. And our
 --- pet's name, for a row the meter marks as a pet's. nil when we can't tell who we are.
 local function OurNames()
@@ -477,7 +477,7 @@ local function MeterRows()
     return rows
 end
 
---- /grudge debug meter: what the game's damage meter holds of the damage enemies took in the last fight,
+--- /pgrudge debug meter: what the game's damage meter holds of the damage enemies took in the last fight,
 --- and from whom. A probe, to learn whether a kill a mob or another player finished can go to whoever did
 --- the work ("hvis det er mob som dreper så må vi krediteres ... også hvis ... vi har fightet lenge mot han
 --- og noen andre sniper kill", the owner, 2026-11-09). The combat log is closed to addons; this meter is
@@ -577,7 +577,7 @@ function GK.RecordDeath(v)
     local spree = GK.char.spree or 0
     GK.char.spree = 0
     GK.TormentorGrew(v.key)
-    if spree >= GK.SPREE_MIN then LIB.Fire("GK_SPREE_ENDED", LIB.Me(), spree, GK.Show(v.key), true) end
+    if spree >= GK.SPREE_MIN then LIB.Fire("GKP_SPREE_ENDED", LIB.Me(), spree, GK.Show(v.key), true) end
     local week = GK.Week()
     week.d = week.d + 1
     local zone = GK.Zone()

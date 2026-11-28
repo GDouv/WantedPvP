@@ -213,7 +213,7 @@ local function ShareCell()
     return Cell("mode", MODES, function() return GK.Mode() end, function(value)
         local was = GK.Mode()
         GK.db.mode = value
-        if was == "private" and value ~= "private" then GK.SendBoard() end     -- sharing again: the guild hears it
+        if was == "private" and value ~= "private" then GK.SendBoard() end     -- sharing again: the community hears it
         GK.Changed()
     end)
 end
@@ -334,8 +334,8 @@ function GK.SettingsChapters()
     local titlesFrom = Cell("rankGuildFrom", TITLES_FROM)
     titlesFrom.enabled = function() return GK.db.rankGuild ~= "off" end
     local guild = {
-        PlaySounds("guildSounds", 298, "The sounds of your guildies' toasts."),
-        Columns(10, "WHEN A GUILDIE HAS", 236, "TOAST", 304, "SOUND", 378, "ONLY FROM"),
+        PlaySounds("guildSounds", 298, "The sounds of the community's toasts."),
+        Columns(10, "WHEN A PLAYER HAS", 236, "TOAST", 304, "SOUND", 378, "ONLY FROM"),
         GuildMoment("A kill spree", "spreeGuild", "spreeSoundGuild", spreesFrom),
         GuildMoment("A new title", "rankGuild", "rankSoundGuild", titlesFrom),
         GuildMoment("A kill order fulfilled", "orderDone", "orderSoundGuild"),
@@ -343,10 +343,11 @@ function GK.SettingsChapters()
         GuildMoment("A spree ended", "spreeEndedGuild", "endedSoundGuild"),
         GuildMoment("Put a tormentor down", "spreeTormentorGuild", "tormentorSoundGuild"),
         Ruled(),
-        { kind = "line", label = "Show guildie notifications", parts = {
+        { kind = "line", label = "Show community notifications", parts = {
             Drop(268, 240, Cell("announceWhenGuild", WHEN,
                 function() return GK.db.announceWhenGuild or "noCombat" end)) } },
         Check("guildZoneOnly", "Only when they are in my zone"),
+        Check("communityCloseOnly", "Only from my guild and my friends"),
     }
 
     local warnings = {
@@ -379,14 +380,15 @@ function GK.SettingsChapters()
         Section("WHAT YOU SEE"),
         Choice(SeeCell(), SeeSays),
         Fact("Your splashes and toasts", function() return Counted(GK.SEE_MINE, Shown, "On", "Off") end),
-        Fact("Guildies' toasts", function() return Counted(GK.SEE_GUILD, Shown, "All of them", "None", GUILD_WORDS) end),
+        Fact("Community toasts", function() return Counted(GK.SEE_GUILD, Shown, "All of them", "None", GUILD_WORDS) end),
         Fact("Warnings", function() return Counted(GK.SEE_WARN, Warned, "All of them", "Off") end),
         Ruled(),
         Section("WHAT YOU SHARE"),
         Choice(ShareCell(), ShareSays),
         Fact("Score on the leaderboard", function() return Yes(GK.SharesScore()) end),
         Fact("Where you are", function() return Yes(GK.SharesPlace()) end),
-        Fact("Profile outside the guild", function() return Yes(GK.SharesOutside()) end),
+        Fact("Answer profile requests", function() return Yes(GK.SharesOutside()) end),
+        Fact("Public channel", function() return Yes(not GK.db.publicOff) end),
         Ruled(),
         Note("Seals and marks over players are on Nameplates & map. Letters have a page of their own."),
     }
@@ -396,8 +398,8 @@ function GK.SettingsChapters()
           intro = "Start here. Every page after this one can still be changed row by row.", rows = quick },
         { group = "NOTIFICATIONS", name = "Mine", title = "My notifications",
           intro = "What you see and hear when it happens to you.", rows = mine },
-        { group = "NOTIFICATIONS", name = "Guildies", title = "Guildie notifications",
-          intro = "What you see and hear when it happens to someone in your guild.", rows = guild },
+        { group = "NOTIFICATIONS", name = "Community", title = "Community notifications",
+          intro = "When it happens to another Grudgekeeper Public player.", rows = guild },
         { group = "NOTIFICATIONS", name = "Warnings", title = "Warnings",
           intro = "Who is near, and who joins your group.", rows = warnings },
         { group = "GENERAL", name = "Letters", title = "Letters", intro = "Sealed letters from the Grudgekeeper.",
@@ -420,19 +422,44 @@ function GK.SettingsChapters()
             Ruled(),
             Note("The warning's sound is on Warnings, and the eye over their nameplate on Nameplates & map."),
           } },
+        -- Grudgekeeper Public: the channel everything goes through (Public.lua)
+        { group = "GENERAL", name = "Public channel", title = "Public channel",
+          intro = "The hidden channel every Grudgekeeper Public player shares on.",
+          rows = {
+            { kind = "check", key = "publicOn", label = "Join the public channel",
+              help = "Off: nothing is shared or heard. Your own kills and deaths still count.",
+              get = function() return not GK.db.publicOff end,
+              set = function(on)
+                  GK.SetPublicOn(on)
+                  GK.Changed()
+              end },
+            Ruled(),
+            Fact("Channel", function() return GK.PublicChannelName() end),
+            Fact("Status", function()
+                if GK.db.publicOff then return "Off", true end
+                if GK.InCommunity() then return "Joined" end
+                return "Joining...", true
+            end),
+            Fact("Heard lately", function() return ("%d players, last 10 min"):format(GK.PublicOnline()) end),
+            Fact("Players you ignore", function() return tostring(GK.IgnoredCount()) end),
+            Ruled(),
+            Note("/pgrudge ignore <name> drops a player and what they shared, /pgrudge unignore <name> takes them back."),
+            Note("/pgrudge channel <name> starts a community of your own: everyone in it types the same name."),
+          } },
         { group = "GENERAL", name = "Sharing", title = "Sharing", intro = "What others get to see.",
           rows = {
             ShareRow(),
-            Shared(Check("share", "Share my score with the guild", "Your kills, deaths and points on the leaderboard.",
+            Shared(Check("share", "Share my score on the public leaderboard",
+                "Your kills, deaths and points, for every Grudgekeeper Public player.",
                 false, function(on) if on then GK.SendBoard() end end)),
-            -- a player on your side outside the guild who opens your profile or inspects you (2026-11-20)
-            Shared(Check("shareOutside", "Share my profile outside the guild",
-                "Players on your side who ask see your title, points, kills and deaths.")),
+            -- Grudgekeeper Public: a player whose board doesn't have you yet asks you directly (Profile.lua)
+            Shared(Check("shareOutside", "Answer profile requests",
+                "Someone who opens your profile before your score reached them asks you.")),
             -- each player's own: it is the victim's client that posts (Guild.lua, GK.AutoOrder). "dette er en
             -- settings for deg selv personlig er det ikke. skrevet som om du bestemmer settingen for hele guilden"
             -- (the owner, 2026-11-22)
             Shared(Check("autoOrders", "My deaths can post kill orders",
-                "When someone kills you 3 times in half an hour, or 3 of the guild in two hours.")),
+                "Killed 3 times in 30 min by one enemy, or you are the 5th player they kill in 2 h.")),
           } },
         -- In the game's eight boxes are three pages (2026-11-24): "sidebar items under general burde ha bedre navn. i
         -- hvert fall 'in the game'" (the owner). The right-click menu has a box a line.
@@ -442,19 +469,19 @@ function GK.SettingsChapters()
             Check("tooltip", "Line on enemy tooltips", "Only for enemies you have a history with."),
             Check("plateMarks", "Seal over kill order targets", "And an eye over your Death Note. Needs enemy nameplates."),
             Check("plateNotes", "Mark over Shame and Kudos players", "A medal for each tag. Kudos' only out of combat."),
-            Check("mapPins", "Last seen on the map", "Where a guildie saw a target, for 15 minutes."),
+            Check("mapPins", "Last seen on the map", "Where another player saw a target, for 15 minutes."),
           } },
         { group = "GENERAL", name = "Right-click menu", title = "Right-click menu",
           intro = "Our lines in the game's menu when you right-click a player.",
           rows = {
             Columns(10, "ON AN ENEMY", 286, "ON A FRIENDLY PLAYER"),
-            Pair(Check("menuFile", "Grudge file", "What the guild knows of them."),
+            Pair(Check("menuFile", "Grudge file", "What players know of them."),
                 Check("menuProfile", "Grudgekeeper profile", "Their title and score.")),
             Pair(Check("menuOrder", "Kill order", "Post one, or add to the pot."),
                 Check("menuShame", "Shame", "Put them on it, with a tag.")),
             Pair(Check("menuDeathNote", "Death Note", "Write them in, or take them out."),
                 Check("menuKudos", "Kudos", "Give them kudos, with a tag.")),
-            Pair(Check("menuGuild", "Track their guild", "Officers: put their guild on watch."),
+            Pair(Check("menuGuild", "Track their guild", "Put it on your own watch."),
                 Check("menuNotes", "Their notes", "When someone has written about them.")),
             Ruled(),
             Note("A line that is off is left out of the menu. With every line off, Grudgekeeper adds nothing to it."),
@@ -462,9 +489,9 @@ function GK.SettingsChapters()
         { group = "GENERAL", name = "Buttons & tabs", title = "Buttons & tabs",
           intro = "Where Grudgekeeper shows up in the game's own windows.",
           rows = {
-            Check("inspectTab", "Tab on the Inspect window", "A guildie's record, right there."),
+            Check("inspectTab", "Tab on the Inspect window", "Their record and score, right there."),
             { kind = "check", key = "guildButton", label = "Tab on the guild window",
-              help = "Your week, the kill orders, the leaderboard and guild chat.",
+              help = "Only in a guild: your week, the kill orders, the leaderboard and guild chat.",
               get = function() return GK.db.guildButton ~= false end,
               set = function(on)
                   GK.db.guildButton = on and true or false
@@ -1012,7 +1039,7 @@ end
 --- Arrange on screen (Move.lua): these pages close, and open again at Done. The button was "Move things
 --- on screen"; "Edit mode" was the owner's first word for it, and is the game's own for its HUD ("kall
 --- knappen 'edit mode' eller noe annet (ikke forvirr med vanlig edit mode)", 2026-11-13) - so the word
---- Headstart's button and our own /grudge arrange already use.
+--- Headstart's button and our own /pgrudge arrange already use.
 local function MoveThings()
     if InCombatLockdown() then
         GK.OpenMover()                               -- it says why not
@@ -1111,7 +1138,7 @@ local function Build()
 
     win.chapters, win.pages, win.title = buttons, pages, pageTitle
     -- a setting changed from somewhere else (the minimap button's own menu): drawn again
-    LIB.Listen("GRUDGEKEEPER_CHANGED", function() if win:IsShown() then RefreshPage() end end)
+    LIB.Listen("GKPUBLIC_CHANGED", function() if win:IsShown() then RefreshPage() end end)
 end
 
 --- Open the settings, in a fight too: plain frames, nothing of the game's own. chapter: its name, to turn
@@ -1142,7 +1169,7 @@ function GK.RegisterOptions()
         built = true
         local name = self:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
         name:SetPoint("TOPLEFT", 18, -16)
-        name:SetText("Grudgekeeper")
+        name:SetText("Grudgekeeper Public")
         local version = self:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         version:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 8, 1)
         version:SetText("v" .. GK.addonVersion)
@@ -1151,7 +1178,7 @@ function GK.RegisterOptions()
         note:SetWidth(520)
         note:SetJustifyH("LEFT")
         note:SetText("Grudgekeeper keeps its settings in its own ledger. The Settings button on the ledger, a "
-            .. "right-click on the minimap button and /grudge options open them too.")
+            .. "right-click on the minimap button and /pgrudge options open them too.")
         local open = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
         open:SetSize(220, 24)
         open:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -14)
@@ -1160,7 +1187,7 @@ function GK.RegisterOptions()
         self.open = open
     end)
     if Settings and Settings.RegisterCanvasLayoutCategory then
-        category = Settings.RegisterCanvasLayoutCategory(panel, "Grudgekeeper")
+        category = Settings.RegisterCanvasLayoutCategory(panel, "Grudgekeeper Public")
         Settings.RegisterAddOnCategory(category)
     end
 end

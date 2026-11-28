@@ -47,11 +47,8 @@ function GK.ImportGuildGrudge(force)
     if GK.testMode then return nil, "test mode" end
     -- In a guild the store and the marker belong to that guild, so wait until the client says which;
     -- the guildless store is only for a character who has none.
-    local guild = "-"
-    if IsInGuild() then
-        guild = LIB.GuildKey()
-        if not guild then return nil, "not yet" end
-    end
+    -- Grudgekeeper Public: one community store (Lib.GuildKey, Core.lua)
+    local guild = LIB.GuildKey()
     GK.db.importedGG = GK.db.importedGG or {}
     if GK.db.importedGG[guild] and not force then return nil, "done" end
 

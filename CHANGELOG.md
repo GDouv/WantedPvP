@@ -1,5 +1,41 @@
 # Changelog
 
+## Grudgekeeper Public 1.0.5
+
+- **An icon of its own.** A red wax seal with two crossed daggers and a ring of players, on the minimap button, in the AddOn list and the addon compartment, on the Inspect tab and the guild window's tab, so it is never taken for Grudgekeeper.
+
+## Grudgekeeper Public 1.0.4
+
+- **Settings fit their page.** "Players heard in the last 10 minutes" ran under its number (it is Heard lately now, "3 players, last 10 min"), and the help of My deaths can post kill orders ran off the window. A few other new lines are shorter too.
+
+## Grudgekeeper Public 1.0.3
+
+- **Old deaths no longer post a rampage order.** The deaths a player says again when you log in counted as if they had just happened, so a few deaths from hours ago and one of yours could post a kill order for a rampage that never was. They keep their own time now. (So does Grudgekeeper's, which has the same flaw.)
+- My deaths can post kill orders says the rule plainly: you and 4 other players running Grudgekeeper Public, in two hours.
+
+## Grudgekeeper Public 1.0.2
+
+- **Settings say what this addon does.** No more guild, guildies or officers where it is the community: the Guildies page is Community, "Share my score on the public leaderboard", the Grudge file is what the community knows, tracking a guild is your own, and My deaths can post kill orders gives its real rule (3 times in half an hour, or 5 players of the community in two hours).
+- **Share my profile outside the guild is Answer profile requests**, which is what it does here: a player whose board doesn't have you yet asks you directly.
+- **A Public channel page.** Join the public channel on or off (off: nothing shared or heard), the channel's name, whether you are on it, how many players were heard lately and how many you ignore. Quick setup shows whether the channel is on.
+- **Community toasts only from my guild and my friends**, a new box on the Community page.
+- **Community toasts start in your zone only**, as the whole server is a lot of sprees. Moved once for 1.0.0 and 1.0.1; pick what you like after.
+
+## Grudgekeeper Public 1.0.1
+
+- **The window has its background again.** The paths to the addon's own pictures were wrong, so the ledger, letters, seals and icons were see-through.
+
+## Grudgekeeper Public 1.0.0 (fork of Grudgekeeper 1.14.0)
+
+- **Public, not guild.** Everything is shared on a hidden custom channel (GrudgekeeperPub) that the addon joins by itself and keeps out of every chat window, instead of the guild addon channel. The leaderboard, kill orders, bounties, notes, Shame and Kudos, Killed us and the News are the community's: every player on your side running Grudgekeeper Public.
+- **Its own addon.** New folder, saved variables, message prefixes, slash commands (/pgrudge, /grudgepublic) and internal events, so it runs next to Grudgekeeper without either hearing the other.
+- **The guild on watch is your own.** Nobody is an officer of a public channel: anyone can pick one, it is kept on your client, never sent, and one sent by others is ignored.
+- **Rampage kill orders take five of us in two hours** (three in Grudgekeeper), as "us" is a whole server.
+- **/pgrudge channel** shows the channel and its traffic; **/pgrudge channel <name>** makes a community of its own.
+- **/pgrudge ignore <name>** drops a player's messages and what they shared; /pgrudge unignore, /pgrudge ignored.
+- A sender is held to 30 messages per 10 seconds per prefix; rows passed on by someone are taken away when you ignore them.
+
+
 ## 1.14.0
 
 - **Search the settings.** A search box beside the page title finds a setting by its name, its help or a choice in its dropdown, wherever it lives. The results drop down under the box, each with the page it is on. Click one, or pick it with the arrow keys and Enter, to go there, and the row lights up for a moment. By dakristia.

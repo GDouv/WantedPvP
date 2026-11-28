@@ -12,7 +12,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -260,7 +260,7 @@ end
 -- The poster
 -- ---------------------------------------------------------------------------
 local function Build(parent)
-    frame = CreateFrame("Frame", "GrudgekeeperPost", parent)
+    frame = CreateFrame("Frame", "GrudgekeeperPublicPost", parent)
     frame:SetSize(W, H)
     frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 304, -22)
     -- the paper over the face: the window is a hole in it
@@ -497,7 +497,7 @@ function GK.OpenPost(t)
     GK.OpenPicker("order", t)
 end
 
---- /grudge post: an order on your target, if that is an enemy player - else the who-picker (Pick.lua),
+--- /pgrudge post: an order on your target, if that is an enemy player - else the who-picker (Pick.lua),
 --- rather than a chat line nobody reads.
 function GK.PostOnTarget()
     local u = GK.ReadUnit("target")

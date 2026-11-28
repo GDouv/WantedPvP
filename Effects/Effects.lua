@@ -17,7 +17,7 @@
 -- clockwise radians, so a card's code ports line for line. A frame with fxOrigin (a toast) has its own centre.
 local ADDON, GK = ...
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local SEAL = 170                  -- the splash seal's size, as Announce.lua's
 local SEAL_Y = -SEAL / 2          -- the seal's centre, from the splash's top
 

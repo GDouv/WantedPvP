@@ -21,7 +21,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\Grudgekeeper\\Media\\"
+local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
 local SPLASH_FADE, SPLASH_POP = 0.6, 0.25
 local TOAST_FADE, MAX_TOASTS = 0.6, 4
 -- How long one shows before it fades is the player's to say (GK.db.announceTime, Options.lua): a toast
@@ -163,7 +163,7 @@ local function PlaceSplash()
 end
 
 local function BuildSplash()
-    splash = CreateFrame("Frame", "GrudgekeeperSplash", UIParent)
+    splash = CreateFrame("Frame", "GrudgekeeperPublicSplash", UIParent)
     splash:SetFrameStrata("HIGH")
     splash:EnableMouse(false)
     -- Two thirds of the first try, which took too much of the screen (dakristia, who built it, 2026-11-12).
@@ -665,9 +665,23 @@ local function InMyZone(zone)
 end
 
 --- A guildie's that may be told at all, by where they are.
-local function GuildItem(mine, zone, item)
+--- Grudgekeeper Public: one of my guild or my friends list - the community is a whole server, so the toasts can
+--- be held to the players you know (GK.db.communityCloseOnly).
+local function Close(who)
+    if type(who) ~= "string" then return false end
+    if LIB.IsGuildie and LIB.IsGuildie(who) then return true end
+    local fl = C_FriendList
+    if fl and fl.GetFriendInfo then
+        local ok, info = pcall(fl.GetFriendInfo, LIB.WhisperName and LIB.WhisperName(who) or who)
+        if ok and info then return true end
+    end
+    return false
+end
+
+local function GuildItem(mine, zone, who, item)
     if mine then return item end
     if not InMyZone(zone) then return nil end
+    if GK.db.communityCloseOnly and not Close(who) then return nil end
     return item
 end
 
@@ -701,26 +715,26 @@ end
 -- the sprees' rows. A guildie's from the title GK.db.rankGuildFrom up. The letter for yours still comes, and
 -- says where you stand. "vi skulle gjerne sett animasjoner/effekter for de forskjellige rankups" (the owner,
 -- 2026-11-18): each title's own effect comes from dakristia's kit, by its name (the top of this file).
-LIB.Listen("GK_RANKUP", function(who, title, points, mine, zone)
+LIB.Listen("GKP_RANKUP", function(who, title, points, mine, zone)
     if type(title) ~= "string" then return end
     if not mine and not GK.GuildTitleTold(points) then return end
-    local item = GuildItem(mine, zone, RankItem(who, title, points, mine))
+    local item = GuildItem(mine, zone, who, RankItem(who, title, points, mine))
     if item then Add(mine and "rankMine" or "rankGuild", mine, item) end
 end)
 
-LIB.Listen("GK_SPREE", function(who, spree, tierName, mine, key, zone)
+LIB.Listen("GKP_SPREE", function(who, spree, tierName, mine, key, zone)
     if not key then return end
     if not mine and not GK.GuildSpreeTold(spree) then return end
     local line = ("%s kills in a row"):format(Coloured(spree, GOLD))
     if not mine then line = GuildieName(who) .. ": " .. line end
-    local item = GuildItem(mine, zone, { seal = MEDIA .. "spree_" .. key,
+    local item = GuildItem(mine, zone, who, { seal = MEDIA .. "spree_" .. key,
         ribbon = MEDIA .. "spree_" .. key .. "_name", line = line, sound = key, fire = key,
         effect = GK.SpreeEffect and GK.SpreeEffect("spree", key, spree, GK.db), spree = spree,
         toastEffect = GK.ToastEffect and GK.ToastEffect("spree", mine) })
     if item then Add(mine and "spreeMine" or "spreeGuild", mine, item) end
 end)
 
-LIB.Listen("GK_SPREE_ENDED", function(who, spree, killerName, mine, zone)
+LIB.Listen("GKP_SPREE_ENDED", function(who, spree, killerName, mine, zone)
     local line
     if mine then
         line = ("Your %d-kill spree ended (%s)"):format(spree, EnemyName(Hide(killerName)))
@@ -728,16 +742,16 @@ LIB.Listen("GK_SPREE_ENDED", function(who, spree, killerName, mine, zone)
         line = ("%s's %d-kill spree ended (%s)"):format(GuildieName(who), spree, EnemyName(Hide(killerName)))
     end
     -- the number stays white: the shatter greys the words (FxEnded.lua), and a colour of its own would not grey
-    local item = GuildItem(mine, zone, { seal = MEDIA .. "seal_broken", line = line, sound = "ended",
+    local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_broken", line = line, sound = "ended",
         effect = GK.SpreeEffect and GK.SpreeEffect("ended", nil, spree, GK.db), spree = spree,
         toastEffect = FirstFx(GK.TOASTFX, "ended_shatter") })
     if item then Add(mine and "spreeEnded" or "spreeEndedGuild", mine, item) end
 end)
 
-LIB.Listen("GK_TORMENTOR", function(who, enemyName, count, mine, zone)
+LIB.Listen("GKP_TORMENTOR", function(who, enemyName, count, mine, zone)
     local line = ("%s put an end to %s, who had killed %s of us"):format(mine and "You" or GuildieName(who),
         EnemyName(Hide(enemyName)), Coloured(count, GOLD))
-    local item = GuildItem(mine, zone, { seal = MEDIA .. "seal_black", line = line, sound = "tormentor",
+    local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_black", line = line, sound = "tormentor",
         effect = FirstFx(GK.FX, "tormentor") or (GK.SpreeEffect and GK.SpreeEffect("tormentor", nil, count, GK.db)),
         toastEffect = FirstFx(GK.TOASTFX, "tormentor") or (GK.ToastEffect and GK.ToastEffect("tormentor", mine)) })
     if item then Add(mine and "spreeTormentor" or "spreeTormentorGuild", mine, item) end
@@ -761,7 +775,7 @@ local function RevengeLine(mine, big, guildie, enemy, you, they)
     return ("%s: %s on %s \194\183 %s"):format(guildie, Coloured("revenge", RED), enemy, score)
 end
 
-LIB.Listen("GK_REVENGE", function(who, enemyName, you, they, mine, enemyKey, enemyClass, zone)
+LIB.Listen("GKP_REVENGE", function(who, enemyName, you, they, mine, enemyKey, enemyClass, zone)
     you, they = tonumber(you) or 0, tonumber(they) or 0
     local setting = mine and "revengeMine" or "revengeGuild"
     local class = GK.ValidClass and GK.ValidClass(enemyClass) or nil
@@ -772,7 +786,7 @@ LIB.Listen("GK_REVENGE", function(who, enemyName, you, they, mine, enemyKey, ene
     end
     local big = Style(setting, mine) == "splash" and FirstFx(GK.FX, "revenge") ~= nil
     local line = RevengeLine(mine, big, guildie, InClassColour(Hide(enemyName), class), you, they)
-    local item = GuildItem(mine, zone, { seal = MEDIA .. "seal_red", line = line, sound = "revenge",
+    local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_red", line = line, sound = "revenge",
         targetKey = type(enemyKey) == "string" and enemyKey or nil, targetClass = class,
         effect = FirstFx(GK.FX, "revenge"), toastEffect = FirstFx(GK.TOASTFX, "revenge") })
     if item then Add(setting, mine, item) end
@@ -797,7 +811,7 @@ local function GrudgeLine(enemy, you, they)
     return ("%s %s \194\183 %s"):format(Coloured("Grudge:", RED), enemy, score)
 end
 
-LIB.Listen("GK_GRUDGE", function(enemyName, you, they, enemyKey, enemyClass, listed)
+LIB.Listen("GKP_GRUDGE", function(enemyName, you, they, enemyKey, enemyClass, listed)
     you, they = tonumber(you) or 0, tonumber(they) or 0
     local class = GK.ValidClass and GK.ValidClass(enemyClass) or nil
     local enemy = InClassColour(Hide(enemyName), class)
@@ -825,7 +839,7 @@ end)
 -- fight to end ("det må og være lettere å se når noen fyller en kill order", the owner, 2026-11-16). Before,
 -- yours was a splash unless a guildie's was off. class: the order's, so the poster has their crest when we
 -- never kept what they look like; zone: where it was got, for a guildie's only in my zone.
-LIB.Listen("GK_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class, zone, concerns)
+LIB.Listen("GKP_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class, zone, concerns)
     local more = type(helpers) == "table" and #helpers or 0
     -- in colours: the target in their class's (red when unknown), you in gold or the guildie in theirs, the gold in gold
     local hunter = LIB.IsMyStoredName(who) and "you" or Name(who)
@@ -835,7 +849,7 @@ LIB.Listen("GK_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class, 
     local effect = FirstFx(GK.FX, "order_fulfilled")
     mine = mine and true or false
     -- the splash's poster has KILL ORDER FULFILLED over it (FxOrders.lua), so its line says who and the gold
-    local item = GuildItem(mine, zone, { seal = MEDIA .. "seal_red",
+    local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_red",
         line = "Kill order fulfilled: " .. told, splashLine = effect and told or nil,
         sound = "order", target = Name(targetKey), targetKey = targetKey, hunter = Name(who),
         targetClass = type(class) == "string" and class or nil,
@@ -849,10 +863,10 @@ end)
 local function SampleEnemy() return GK.shotSample and GK.shotSample.enemy or "Glue Enjoyer" end
 local function SampleGuildie() return GK.shotSample and GK.shotSample.guildie or "Kari" end
 
--- what /grudge spree <what> shows: a tier, a number of kills, Reaper's two, a spree ended or a tormentor
+-- what /pgrudge spree <what> shows: a tier, a number of kills, Reaper's two, a spree ended or a tormentor
 local SAMPLE_KILLS = { bloodied = 3, merciless = 5, butcher = 7, reaper = 10, scythe = 10, smoke = 10, grudgebound = 15 }
 
---- /grudge spree: a sample splash and a sample toast, whatever the settings and the when-rules say.
+--- /pgrudge spree: a sample splash and a sample toast, whatever the settings and the when-rules say.
 --- what: a tier's key, "scythe" or "smoke" (Reaper's two), a spree's kills ("20", "100"), "ended" or
 --- "tormentor"; none: Butcher, as before. A tier's toast is as your own spree's, with its effect; a spree
 --- ended's toast shatters as its splash does. "fulfilled": a kill order fulfilled, yours as a splash and a
@@ -927,10 +941,10 @@ function GK.AnnounceSample(what)
         toastEffect = GK.ToastEffect("spree", true) })
 end
 
---- /grudge rank: a new title's sample, yours as a splash and Kari's as a toast, whatever the settings say.
+--- /pgrudge rank: a new title's sample, yours as a splash and Kari's as a toast, whatever the settings say.
 --- what: a title, by name ("nemesis", "dread reaper"); none or one there is not: Oathsworn. Returns the title.
 function GK.RankSample(what)
-    -- /grudge rank all: every title in turn - yours as splashes queued one after another as real ones are, and
+    -- /pgrudge rank all: every title in turn - yours as splashes queued one after another as real ones are, and
     -- Kari's toasts beside them, 2.5 s apart (four show at once). Returns how many.
     if what and what:lower() == "all" then
         local n = 0
