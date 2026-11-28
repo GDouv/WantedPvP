@@ -1,0 +1,62 @@
+## Interface: 16001
+## Title: Grudgekeeper
+## Notes: Keep score of your world PvP: who you killed, who killed you and how often. A guild leaderboard, and kill orders with a bounty that arrive as sealed letters, with a warning when their target is near.
+## Author: vebjorn
+## Version: 1.14.0
+## IconTexture: Interface\AddOns\Grudgekeeper\Media\icon
+## SavedVariables: GrudgekeeperDB
+## SavedVariablesPerCharacter: GrudgekeeperCharDB
+## AddonCompartmentFunc: Grudgekeeper_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: Grudgekeeper_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: Grudgekeeper_OnAddonCompartmentLeave
+## Category: PvP
+## X-Category: PvP
+## X-Website: https://github.com/vBaustad/Grudgekeeper
+## X-License: MIT
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\lib.xml
+Libs\AceComm-3.0\ChatThrottleLib.lua
+Libs\AceComm-3.0\AceComm-3.0.lua
+# Only the parts of LibForever Grudgekeeper uses: its Launcher, Minimap, Welcome, Settings and SelfTest are YippYapp's, and Settings made a "YippYapp" page in Options for every player (2026-11-27)
+Libs\LibForever-1.0\LibForever-1.0.lua
+Libs\LibForever-1.0\Maps.lua
+Libs\LibForever-1.0\Windows.lua
+
+Core\Core.lua
+Core\Alts.lua
+Core\Sightings.lua
+Core\Kills.lua
+Core\Guild.lua
+Core\Notes.lua
+Core\Import.lua
+UI\Letters.lua
+UI\Notice.lua
+Effects\Effects.lua
+Effects\FxBloodied.lua
+Effects\FxMerciless.lua
+Effects\FxButcher.lua
+Effects\FxReaper.lua
+Effects\FxGrudgebound.lua
+Effects\FxEnded.lua
+Effects\FxToast.lua
+Effects\FxOrders.lua
+Effects\FxRevenge.lua
+Effects\FxTitles.lua
+Effects\Announce.lua
+UI\Move.lua
+UI\Window.lua
+UI\Post.lua
+UI\Mail.lua
+UI\Social.lua
+UI\GuildTab.lua
+UI\Profile.lua
+UI\NotesUI.lua
+UI\Pick.lua
+UI\Inspect.lua
+UI\MapPins.lua
+UI\MapPins.xml
+UI\Options.lua
+# the test panel (/grudge debug) and the store page's pictures (/grudge shots): ours, not in the download
