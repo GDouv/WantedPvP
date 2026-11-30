@@ -1,5 +1,21 @@
 # Changelog
 
+## Wanted PvP 2.0.0 (formerly Grudgekeeper Public)
+
+- **New name: Wanted PvP.** Grudgekeeper's author asked for a name without "Grudgekeeper", and Wanted is a word every player knows. New folder (WantedPvP), commands (/wpvp, /wantedpvp), saved variables, channel and message prefixes.
+- **Your data comes with you.** A small "GrudgekeeperPublic" folder ships beside it, holding nothing but the old saved data; at the first login Wanted PvP copies it over and says so in chat. It can be deleted afterwards. If the old addon itself is still enabled, a line in chat says to remove it.
+- **Players who haven't updated hear of it.** Once a login, until March 2027, Wanted PvP sends its score on the old channel for a few seconds, so Grudgekeeper Public tells its player a new version is out.
+- **Fair play for kill orders**, so a public kill order can't be used to have strangers hunt someone without end:
+  - one open kill order per player: more gold goes into its pot;
+  - a player whose kill order was fulfilled can't get a new one for a day;
+  - no kill order on a player more than 10 levels below you (above you, at any gap, always);
+  - three new kill orders a day by hand, five open at once; automatic ones (rampage, camping) last one day, at most three a day, by the same rules;
+  - every other client drops a new order that breaks these rules, so a modified client gains nothing;
+  - "Hide kill orders on them" in an enemy's right-click menu, or /wpvp hide <name>: for you alone.
+- **A bounty's card shows how its poster pays**: "Pays bounties: 4 of 5, lately", or "no record yet, on trust".
+- **Shame and Kudos notes are yours alone** unless you turn on "Share my Shame and Kudos notes" (Settings, Sharing). They name players of your own side, so they are no longer shared by default. Other players' shared notes still come to you.
+
+
 ## Grudgekeeper Public 1.1.1
 
 - **An enemy's card counts the community, and you.** Its tiles said "1 kill on <your guild>". They say "on us" now, the count of every player of Grudgekeeper Public, and how much of it was on you or by you: "5 kills on us, 2 on you", "1 death by us, 1 by you".

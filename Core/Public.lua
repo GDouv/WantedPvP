@@ -1,6 +1,6 @@
--- Grudgekeeper Public - the public channel.
+-- Wanted PvP - the public channel.
 -- Grudgekeeper shares everything on the GUILD addon channel. This fork shares it on a hidden custom chat
--- channel instead, which every player running Grudgekeeper Public joins by itself: the "guild" of the
+-- channel instead, which every player running Wanted PvP joins by itself: the "guild" of the
 -- original becomes everyone on your side who runs the addon (the community).
 --
 -- What this file does:
@@ -13,14 +13,15 @@
 --     able to make us work without bound) and the player's own ignore list
 --   * who has been heard on the channel (GK.IsPublicMember), which stands in for "a guildie" where the
 --     original trusts a guildie's whisper
---   * /pgrudge channel, /pgrudge ignore, /pgrudge unignore, /pgrudge ignored
+--   * /wpvp channel, /wpvp ignore, /wpvp unignore, /wpvp ignored
 --
 -- A different channel name makes a different community: a group of friends can keep theirs apart with
--- /pgrudge channel <name>. The default is the same for everyone.
+-- /wpvp channel <name>. The default is the same for everyone.
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
-local DEFAULT_CHANNEL = "GrudgekeeperPub"
+GK.SLASH = "wpvp"                     -- the slash command, without its "/" (Core.lua registers it)
+local DEFAULT_CHANNEL = "WantedPvP"
 GK.PUBLIC_DEFAULT_CHANNEL = DEFAULT_CHANNEL
 GK.PUBLIC_STORE = "Public"               -- the shared store's key (GK.Store): one community, one store
 
@@ -50,7 +51,7 @@ end
 -- ---------------------------------------------------------------------------
 -- The channel
 -- ---------------------------------------------------------------------------
---- The channel's name: the player's own pick (/pgrudge channel <name>), else the default.
+--- The channel's name: the player's own pick (/wpvp channel <name>), else the default.
 function GK.PublicChannelName()
     local name = GK.db and GK.db.publicChannel
     if type(name) == "string" and name:match("^[%w]+$") and #name <= 31 then return name end
@@ -88,13 +89,15 @@ end
 -- Whatever someone types on the channel (it is a chat channel like any other) never reaches a chat window,
 -- nor do its join and leave notices. The channel's name can be a secret in a chat lockdown: then we let the
 -- line through rather than break, which is also what a client without filters does.
+local OLD_CHANNEL, OLD_PREFIX = "GrudgekeeperPub", "GKPublic"   -- Grudgekeeper Public's, before 2.0.0
+
 local function IsOurs(channelBaseName, channelName)
     local ok, ours = pcall(function()
         local want = GK.PublicChannelName():lower()
         for _, v in ipairs({ channelBaseName, channelName }) do
             if type(v) == "string" and not Secret(v) then
                 local base = v:gsub("^%d+%.%s*", ""):lower()
-                if base == want then return true end
+                if base == want or base == OLD_CHANNEL:lower() then return true end
             end
         end
         return false
@@ -409,12 +412,22 @@ local function OnSlash(msg)
     elseif cmd == "ignore" or cmd == "unignore" then
         local key = KeyFromInput(rest)
         if not key then
-            print(GK.TAG .. ": /pgrudge " .. cmd .. " Name (or target the player).")
+            print(GK.TAG .. ": /wpvp " .. cmd .. " Name (or target the player).")
         elseif GK.Ignore(key, cmd == "ignore") then
             print(("%s: %s %s."):format(GK.TAG, GK.Show and GK.Show(key) or key,
                 cmd == "ignore" and "ignored - what they shared is gone" or "no longer ignored"))
         else
             print(GK.TAG .. ": could not change that (the list holds " .. MAX_IGNORED .. " at most).")
+        end
+        return true
+    elseif cmd == "hide" or cmd == "unhide" then
+        -- every kill order on a player, hidden for you alone (Guild.lua, GK.HideTarget)
+        local key = KeyFromInput(rest)
+        if not key then
+            print(GK.TAG .. ": /" .. GK.SLASH .. " " .. cmd .. " Name (or target the player).")
+        elseif GK.HideTarget and GK.HideTarget(key, cmd == "hide") then
+            print(("%s: kill orders on %s %s."):format(GK.TAG, GK.Show and GK.Show(key) or key,
+                cmd == "hide" and "are hidden for you" or "are shown again"))
         end
         return true
     elseif cmd == "ignored" then
@@ -428,10 +441,11 @@ local function OnSlash(msg)
 end
 
 function GK.PublicHelp()
-    print("  /pgrudge channel  - the public channel: joined or not, and its traffic")
-    print("  /pgrudge channel <name>  - use another channel (a community of its own); 'default' to go back")
-    print("  /pgrudge ignore <name>  - drop a player's messages and what they shared (or your target)")
-    print("  /pgrudge unignore <name>, /pgrudge ignored")
+    print("  /wpvp channel  - the public channel: joined or not, and its traffic")
+    print("  /wpvp channel <name>  - use another channel (a community of its own); 'default' to go back")
+    print("  /wpvp ignore <name>  - drop a player's messages and what they shared (or your target)")
+    print("  /wpvp unignore <name>, /wpvp ignored")
+    print("  /wpvp hide <name>  - hide every kill order on a player, for you alone (or your target); /wpvp unhide <name>")
 end
 
 -- ---------------------------------------------------------------------------
@@ -444,14 +458,48 @@ LIB.On("PLAYER_LOGIN", function()
     if loaded then
         C_Timer.After(12, function()
             print(GK.TAG .. ": Grudgekeeper is enabled too. Both count your kills and add a line to enemy tooltips "
-                .. "(\"Grudge\" is Grudgekeeper's, \"Public Grudge\" is ours). Disable one in the AddOn list if you only want one.")
+                .. "(\"Grudge\" is Grudgekeeper's, \"Wanted PvP\" is ours). Disable one in the AddOn list if you only want one.")
         end)
     end
-    local inner = SlashCmdList.GRUDGEKEEPERPUB
-    SlashCmdList.GRUDGEKEEPERPUB = function(msg)
+    local inner = SlashCmdList.WANTEDPVP
+    SlashCmdList.WANTEDPVP = function(msg)
         if not (GK.db and OnSlash(msg)) and inner then inner(msg) end
     end
 end)
+
+-- ---------------------------------------------------------------------------
+-- Players still on Grudgekeeper Public
+-- ---------------------------------------------------------------------------
+-- Before 2.0.0 this addon was Grudgekeeper Public, on its own channel and prefix: a player who hasn't updated hears
+-- nobody here, and nobody here hears them. Once a login, until 1 March 2027, we step onto the old channel for a few
+-- seconds and send our score there as Grudgekeeper Public reads it, with our version (2.0.0). Their addon then says
+-- in chat that a newer version is out, which sends them to CurseForge, where the project is Wanted PvP now.
+local OLD_UNTIL = 1803859200          -- 1 March 2027, 00:00 UTC
+local toldOld = false
+
+local function TellOldChannel()
+    if toldOld or time() >= OLD_UNTIL or not GK.InCommunity() then return end
+    local text = GK.lastBoardText
+    if type(text) ~= "string" then return end
+    toldOld = true
+    local wasOn = GetChannelName and select(1, GetChannelName(OLD_CHANNEL)) or 0
+    wasOn = type(wasOn) == "number" and not Secret(wasOn) and wasOn > 0
+    local join = JoinTemporaryChannel or JoinChannelByName
+    if not wasOn and type(join) == "function" then pcall(join, OLD_CHANNEL) end
+    C_Timer.After(3, function()
+        local ok, id = pcall(GetChannelName, OLD_CHANNEL)
+        local AceComm = LibStub and LibStub("AceComm-3.0", true)
+        if ok and type(id) == "number" and not Secret(id) and id > 0 and AceComm then
+            local holder = {}
+            AceComm:Embed(holder)
+            pcall(holder.SendCommMessage, holder, OLD_PREFIX, text, "CHANNEL", tostring(id), "BULK")
+        end
+        -- and off it again, unless the player was on it already (the old addon is still enabled)
+        if not wasOn then C_Timer.After(15, function() Leave(OLD_CHANNEL) end) end
+    end)
+end
+GK.TellOldChannel = TellOldChannel
+GK.WhenPublicReady(function() C_Timer.After(60, TellOldChannel) end)
 
 LIB.On("PLAYER_ENTERING_WORLD", function()
     if joinAllowed then return Join() end

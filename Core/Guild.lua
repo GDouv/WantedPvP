@@ -74,10 +74,11 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local PREFIX = "GKPublic"
+local PREFIX = "WantedPvP"
 GK.PREFIX = PREFIX
 local PROTO = 1
-local MAX_OPEN_PER_POSTER = 10
+-- Public: five open at once (ten in a guild), and at most POST_PER_DAY new ones a day by hand (Guards, below)
+local MAX_OPEN_PER_POSTER = 5
 -- Open orders are counted by themselves: at 149 open a guild's closed ones were all dropped, the player's own
 -- unpaid ones with them (a guild of 700 simulated, 2026-11-22). Ours are never let go to make room.
 local MAX_OPEN, MAX_CLOSED, MAX_HUNTED, MAX_SHUT = 1000, 400, 500, 2000
@@ -99,8 +100,9 @@ local ORDER_DAYS = 7
 -- death that makes it three posts a kill order from the victim's own client, in their name: no gold,
 -- for three days, and only when nobody has an order on them and they had no automatic one today.
 -- The victim's client, because every client hears the deaths and only one must act on them.
-local AUTO_DAYS = 3
--- Grudgekeeper Public: "us" is a whole server's players here, not one guild, so a rampage takes five of us
+-- Public: a day, not three - an order nobody wrote by hand should not hang over a player for long
+local AUTO_DAYS = 1
+-- Wanted PvP: "us" is a whole server's players here, not one guild, so a rampage takes five of us
 -- (three in the original), or the automatic orders would never stop.
 local RAMPAGE_FOR, RAMPAGE_VICTIMS = 2 * 3600, 5
 local CAMP_FOR, CAMP_DEATHS = 30 * 60, 3
@@ -155,7 +157,7 @@ end
 
 local function Send(text)
     -- The test panel (Debug.lua) is open: what its buttons do stays on this client.
-    -- Grudgekeeper Public: to the community channel, not the guild (Public.lua)
+    -- Wanted PvP: to the community channel, not the guild (Public.lua)
     if GK.testMode or not GK.InCommunity() then return false end
     return GK.PublicSend(PREFIX, text)
 end
@@ -530,6 +532,7 @@ end
 --- The one open order on this player with the biggest bounty, or nil - what OrdersOn()[1] would be,
 --- without making a list: this is the one every nameplate, mouseover and tooltip asks.
 function GK.OrderOn(key, guid)
+    if GK.IsHiddenTarget and GK.IsHiddenTarget(key) then return nil end   -- Public: hidden by this player
     local store = GK.Store()
     if indexVersion ~= ordersVersion or indexStore ~= store then Reindex(store) end
     local best
@@ -557,7 +560,7 @@ end
 function GK.OpenOrders()
     local list, pots = {}, {}
     for _, o in pairs(GK.Store().orders) do
-        if o.state == "o" then
+        if o.state == "o" and not (GK.IsHiddenTarget and GK.IsHiddenTarget(o.n)) then
             list[#list + 1] = o
             pots[o] = GK.Pot(o)
         end
@@ -833,6 +836,117 @@ function GK.MyOpenOrders()
     return list
 end
 
+-- ---------------------------------------------------------------------------
+-- Public: guards against harassment
+-- ---------------------------------------------------------------------------
+-- A public kill order names a real player to the whole server. So that it is never a way to have strangers camp
+-- someone (the concern Grudgekeeper's author raised, 2026-11-29):
+--   * one open kill order per player: more gold goes into that one's pot
+--   * a player whose kill order was fulfilled can't get a new one for a day (REST_FOR)
+--   * no kill order on a player more than LOW_LEVEL levels below the poster - one above, at any gap, always
+--   * a poster writes POST_PER_DAY new orders a day by hand, and AUTO_PER_DAY by their deaths
+-- The poster's client refuses, and every other client drops a new order that breaks them (ApplyOrder), so a
+-- modified client gains nothing by skipping its own check. Plus each player's own Hide (GK.HideTarget).
+local REST_FOR = GK.DAY
+local LOW_LEVEL = 10
+local POST_PER_DAY, AUTO_PER_DAY = 3, 3
+GK.ORDER_REST_FOR, GK.ORDER_LOW_LEVEL, GK.ORDER_PER_DAY = REST_FOR, LOW_LEVEL, POST_PER_DAY
+
+--- Was a kill order on this player fulfilled within the last REST_FOR before `at`? The time it ends, or nil.
+local function Resting(s, key, guid, at)
+    local until_
+    for _, o in pairs(s.orders) do
+        if (o.state == "d" or o.state == "p") and o.doneAt
+            and ((guid and o.guid == guid) or GK.SameName(o.n, key)) then
+            local ends = o.doneAt + REST_FOR
+            if ends > at and (not until_ or ends > until_) then until_ = ends end
+        end
+    end
+    return until_
+end
+
+--- How many kill orders this poster wrote in the day before `at`: by hand, and posted by their deaths.
+local function PostedToday(s, by, at)
+    local hand, auto = 0, 0
+    for _, o in pairs(s.orders) do
+        if o.by == by and o.t and at - o.t < GK.DAY and o.t <= at then
+            if o.auto then auto = auto + 1 else hand = hand + 1 end
+        end
+    end
+    return hand, auto
+end
+
+--- Is the target too far below the poster? Only when both levels are known; -1 is "??", far above.
+local function TooLow(posterLevel, targetLevel)
+    posterLevel, targetLevel = tonumber(posterLevel), tonumber(targetLevel)
+    if not (posterLevel and targetLevel) or posterLevel < 1 or targetLevel < 1 then return false end
+    return posterLevel - targetLevel > LOW_LEVEL
+end
+
+--- Why a new kill order on t may not be posted by `by` (at their level), or nil when it may. auto: posted by a death.
+function GK.OrderBlocked(by, level, t, auto, at)
+    local s = GK.Store()
+    at = at or time()
+    local ends = Resting(s, t.key, t.guid, at)
+    if ends then
+        return ("%s's last kill order was fulfilled less than a day ago. A new one can be posted %s."):format(
+            GK.Show(t.key), date("at %H:%M", ends))
+    end
+    if TooLow(level, t.l) then
+        return ("%s is more than %d levels below you. Kill orders are for players your level or above."):format(
+            GK.Show(t.key), LOW_LEVEL)
+    end
+    local hand, autos = PostedToday(s, by, at)
+    if auto and autos >= AUTO_PER_DAY then return "Your deaths have posted enough kill orders today." end
+    if not auto and hand >= POST_PER_DAY then
+        return ("You have posted %d kill orders today. Tomorrow you can post more."):format(POST_PER_DAY)
+    end
+    return nil
+end
+
+--- Public: how a poster has paid the bounties they owed, of what we kept (closed orders stay two to four weeks):
+--- paid, and owed in all - a fulfilled order still unpaid counts after PAY_GRACE, the time it takes to mail it.
+local PAY_GRACE = 3 * GK.DAY
+function GK.PaidRecord(by)
+    local paid, owed, now = 0, 0, time()
+    for _, o in pairs(GK.Store().orders) do
+        if o.by == by and (o.reward or 0) > 0 then
+            if o.state == "p" then
+                paid, owed = paid + 1, owed + 1
+            elseif o.state == "d" and o.doneAt and now - o.doneAt > PAY_GRACE then
+                owed = owed + 1
+            end
+        end
+    end
+    return paid, owed
+end
+
+--- The open kill order someone else has on this player, if any (one per player: the rest goes in its pot).
+function GK.OthersOrderOn(key, guid, me)
+    for _, o in pairs(GK.Store().orders) do
+        if o.state == "o" and o.by ~= me and ((guid and o.guid == guid) or GK.SameName(o.n, key)) then return o end
+    end
+    return nil
+end
+
+--- Hide every kill order on a player, for you alone (their seal, warnings, letters and pins). on false: show again.
+function GK.HideTarget(key, on)
+    if type(key) ~= "string" or key == "" or not GK.db then return false end
+    GK.db.hiddenTargets = GK.db.hiddenTargets or {}
+    GK.db.hiddenTargets[key] = on and true or nil
+    if Touched then Touched() end
+    GK.Changed()
+    return true
+end
+
+function GK.IsHiddenTarget(key)
+    local h = GK.db and GK.db.hiddenTargets
+    if type(h) ~= "table" or type(key) ~= "string" then return false end
+    if h[key] then return true end
+    for k in pairs(h) do if GK.SameName(k, key) then return true end end
+    return false
+end
+
 function GK.PostOrder(t, reward, note, auto)
     local s, me, now = GK.Store(), LIB.Me(), time()
     if not me then return nil, "The game hasn't said who you are yet - try again in a moment." end
@@ -856,6 +970,13 @@ function GK.PostOrder(t, reward, note, auto)
     if open >= MAX_OPEN_PER_POSTER then
         return nil, ("You have %d open kill orders already - withdraw one first."):format(open)
     end
+    -- Public: the guards (above)
+    local theirs = GK.OthersOrderOn(t.key, t.guid, me)
+    if theirs then
+        return nil, ("%s already has a kill order on them. Add gold to its pot instead."):format(GK.Show(theirs.by))
+    end
+    local why = GK.OrderBlocked(me, UnitLevel and UnitLevel("player"), t, auto, now)
+    if why then return nil, why end
     -- Seconds since 1970 make an id no reinstall can hand out twice.
     local id = math.max(now, s.nextId or 1)
     s.nextId = id + 1
@@ -989,6 +1110,7 @@ do
 
     --- Does the order come as a letter, a warning and a pin?
     function GK.OrderLoud(o)
+        if GK.IsHiddenTarget and GK.IsHiddenTarget(o.n) then return false end    -- Public: hidden by you
         if GK.OrderConcerns(o) then return true end
         return (GK.Pot(o)) > 0 or GK.IsFriend(o.by) == true
     end
@@ -1155,7 +1277,7 @@ function GK.TellOrder(o, L)
     local t = o or L
     if not t then return false end
     local pot = o and (GK.Pot(o)) or L.pot or L.reward or 0
-    local text = ("Grudgekeeper: %s is dead - %s's kill order, fulfilled by %s%s."):format(GK.Show(t.n),
+    local text = ("Wanted PvP: %s is dead - %s's kill order, fulfilled by %s%s."):format(GK.Show(t.n),
         GK.Show(t.by), GK.WhoGotThem(t.doneBy, t.helpers), pot > 0 and (", bounty " .. GK.MoneyText(pot)) or "")
     if not GK.TellGuild(text) then return false end
     if o then o.told = true end
@@ -1255,6 +1377,7 @@ local function SendBoardNow()
     local text = Msg("B", PROTO, c.points, c.kills, c.deaths, UnitLevel("player"), class,
         w.p, w.k, w.d, w.id, c.streak or 0, c.bestStreak or 0, c.done or 0, c.won or 0,
         nemesis, f and f.d or nil, raceFile, UnitSex("player"), c.assists or 0, w.a or 0, GK.MyPartsText(), MyRelease())
+    GK.lastBoardText = text                  -- for players still on Grudgekeeper Public (Public.lua, TellOldChannel)
     Send(text)
     GK.StoreOwnRow(text)
 end
@@ -1262,7 +1385,7 @@ end
 --- Our row, a moment after the last change - or at once (now), as the login's does, ahead of its Q.
 function GK.SendBoard(now)
     if not GK.SharesScore() then return end
-    if now then SendBoardNow() else LIB.Debounce("GrudgekeeperPublicBoard", 2, SendBoardNow) end
+    if now then SendBoardNow() else LIB.Debounce("WantedPvPBoard", 2, SendBoardNow) end
 end
 
 --- The guild's tally of one enemy: who of us has killed them, and how often. Each killer reports
@@ -1383,7 +1506,7 @@ function GK.GuildTopKillers(rows)
 end
 
 -- ---------------------------------------------------------------------------
--- Grudgekeeper Public: our whole side against the other faction (Grudges, Faction)
+-- Wanted PvP: our whole side against the other faction (Grudges, Faction)
 -- ---------------------------------------------------------------------------
 --- The score of our side against theirs: every kill and death of the players on the leaderboard, all time, with our
 --- own record (our row is left out of the board's count, our character's numbers stand for it), and a row for each
@@ -1608,7 +1731,7 @@ function GK.NoteWanted(victim, key, c, r, l, times, at)
     if w.victims[victim] or Count(w.victims) < MAX_VICTIMS then w.victims[victim] = times end
     -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first; only
     -- the last two hours are ever asked about, so nothing older is kept.
-    -- Grudgekeeper Public: a death said again at a login keeps its own time. Stamped "now", old deaths heard at
+    -- Wanted PvP: a death said again at a login keeps its own time. Stamped "now", old deaths heard at
     -- login counted as the last two hours' and could post a rampage order that never happened.
     if at == false then return end
     local recent = w.recent or {}
@@ -1869,7 +1992,7 @@ local function OnRelayedBoard(sender, f)
     if GK.Store().board[who] then return end
     local r = ApplyBoard(who, f, 1)
     if not r then return end
-    r.rb = sender          -- Grudgekeeper Public: who passed it on, so ignoring them takes it away (Public.lua)
+    r.rb = sender          -- Wanted PvP: who passed it on, so ignoring them takes it away (Public.lua)
     r.t = math.min(time(), Int(f[21], 0, 2 ^ 31) or time())
     ApplyAssists(r, f[22], f[23])
     -- field 24: the row's parts; empty for a row without, as its owner told it; "~" for one that came to
@@ -1977,6 +2100,17 @@ local function ApplyOrder(by, f, base, relayed)
             end
             if open >= MAX_OPEN_PER_POSTER then return end
             if s.shut and s.shut[key] then return end     -- closed, and let go since: never open again
+            -- Public: a new order that breaks the guards is dropped here too (GK.OrderBlocked). Read when it was
+            -- posted, so an order a relay brings late is judged by its own time; the poster's level from their row.
+            local at = math.min(Int(Field(10), 0, 2 ^ 31) or now, now)
+            local row = s.board[by]
+            local target = { key = name, guid = Field(8), l = GK.ValidLevel(Field(7)) }
+            local auto = Field(15) == "r" or Field(15) == "c"
+            local hand, autos = PostedToday(s, by, at)
+            if Resting(s, name, target.guid, at) or TooLow(row and row.l, target.l)
+                or (auto and autos >= AUTO_PER_DAY) or (not auto and hand >= POST_PER_DAY) then
+                return
+            end
             if not OpenRoom(s) then return end
         end
         o = { key = key, id = id, by = by, state = state }
@@ -2241,7 +2375,7 @@ function GK.GuildOnline()
             heardOf = heardOf + 1
         end
     end
-    -- Grudgekeeper Public: the guild roster says nothing about the community; whoever the channel heard does
+    -- Wanted PvP: the guild roster says nothing about the community; whoever the channel heard does
     if GK.PublicOnline then online = GK.PublicOnline() end
     return math.max(heardOf, online)
 end
@@ -2696,7 +2830,7 @@ function GK.StartGuild()
         if not GK.testMode then OnMessage(...) end
     end)
     C_Timer.After(8, GK.Sweep)
-    -- Grudgekeeper Public: ask once we are on the community channel (Public.lua joins it a little after login)
+    -- Wanted PvP: ask once we are on the community channel (Public.lua joins it a little after login)
     GK.WhenPublicReady(function() C_Timer.After(3, Ask) end)
     C_Timer.NewTicker(600, GK.Sweep)
 end

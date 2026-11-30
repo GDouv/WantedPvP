@@ -13,7 +13,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local LABEL = "Grudgekeeper profile"
+local LABEL = "Wanted PvP profile"
 local NAMES = 3                  -- names on a line before "and 2 more"
 local QUIET_FOR = 7 * GK.DAY     -- a guildie not heard from in this long: the card says when they were
 
@@ -105,7 +105,7 @@ local function Counted(n, word) return n == 1 and word or (word .. "s") end
 --- client can't say.
 local function OurGuild()
     if GK.shotGuild then return GK.shotGuild end        -- the screenshot mode's made-up guild (Shots.lua)
-    -- Grudgekeeper Public: the counts are everyone's who runs the addon, not the player's guild's
+    -- Wanted PvP: the counts are everyone's who runs the addon, not the player's guild's
     return "us"
 end
 
@@ -269,7 +269,7 @@ function GK.PosterCard(t, inLedger)
     -- (the owner, 2026-11-06). The guild on a line of its own, so a long name is cut, never the time.
     rich.sub = nemesis and "Your nemesis" or nil
     local guild = OurGuild()
-    -- Grudgekeeper Public: and how much of it was on you, or by you ("on us, 2 on you")
+    -- Wanted PvP: and how much of it was on you, or by you ("on us, 2 on you")
     local onYou, byYou = f and f.d or 0, f and f.k or 0
     local kills = { tostring(killedUs), Counted(killedUs, "Kill"),
         "on " .. guild .. (onYou > 0 and (", %d on you"):format(onYou) or "") }
@@ -292,7 +292,7 @@ function GK.PosterCard(t, inLedger)
         local extra = {}
         if backers > 0 then extra[#extra + 1] = Plural(backers, "backer") end
         local tail = #extra > 0 and (" - " .. table.concat(extra, ", ")) or ""
-        -- An order their own killing posted (GK.AutoOrder) says why, in the Grudgekeeper's words, and
+        -- An order their own killing posted (GK.AutoOrder) says why, in the Sheriff's words, and
         -- was posted by a death rather than by a guildie's hand. One a guildie posted says the why they
         -- wrote, if they wrote one.
         local by = Who(o.by)
@@ -327,6 +327,12 @@ function GK.PosterCard(t, inLedger)
         end
         if o.note and o.note ~= "" then order[#order + 1] = { "Why", o.note } end
         if o.exp then order[#order + 1] = { "Runs out", Until(o.exp) } end
+        -- Public: between strangers a bounty is a promise; the poster's record is what there is to go on
+        if (o.reward or 0) > 0 and GK.PaidRecord then
+            local paid, owed = GK.PaidRecord(o.by)
+            order[#order + 1] = { "Pays bounties", owed > 0 and ("%d of %d, lately"):format(paid, owed)
+                or "no record yet, on trust" }
+        end
         rich.sections[1] = { head = "The order", kind = "facts", rows = order }
         local potRows = GK.PotRows(o)
         if potRows then rich.sections[2] = { head = "The pot", kind = "facts", rows = potRows } end
@@ -379,7 +385,7 @@ function GK.PosterCard(t, inLedger)
         d.title, d.seal = "A GRUDGE", "seal_black"
     else
         d.title = "NO RECORD"
-        lines[#lines + 1] = "Nobody has killed them or died to them - not that the Grudgekeeper heard of."
+        lines[#lines + 1] = "Nobody has killed them or died to them - not that the Sheriff heard of."
         history[1] = { nil, lines[#lines] }
     end
     rich.kicker, rich.seal = d.title, d.seal
@@ -637,7 +643,7 @@ end
 -- factions), nor a guildie (their score is on the board).
 --   A;1;nonce                                           the ask
 --   R;1;nonce;points;kills;deaths;assists;best streak   the answer
-local PROFILE_PREFIX = "GKPubProfile"
+local PROFILE_PREFIX = "WantedPvPProfile"
 local ASK_GAP = 60            -- the same player asked once a minute at most, however often their profile opens
 local ANSWER_WAIT = 10        -- an answer counts this long after the ask
 local MAX_ANSWERS = 5         -- answers we give in a minute, to anyone: the asks past them go unanswered
@@ -791,7 +797,7 @@ function GK.StrangerCard(key, look)
     end
     local sub = (title and guild) and (title .. " \194\183 " .. guild) or title or guild or ""
     d.rich = { head = GK.Show(key), sub = sub, info = info,
-        kicker = LIB.IsGuildie(key) and "Your guild" or (GK.IsPublicMember(key) and "Grudgekeeper Public")
+        kicker = LIB.IsGuildie(key) and "Your guild" or (GK.IsPublicMember(key) and "Wanted PvP")
             or "Not in your guild",
         tiles = { { Tile(h and h.p), "Points" }, { Tile(h and h.k), "Kills" }, { Tile(h and h.d), "Deaths" },
             { Tile(h and h.a), "Assists" } },
@@ -820,7 +826,7 @@ local function FillProfile()
 end
 
 local function BuildProfile()
-    profile = GK.MakeFrameSheet("GrudgekeeperPublicProfile", PAGE_W + 10, PAGE_H + 60, "Grudgekeeper Public")
+    profile = GK.MakeFrameSheet("WantedPvPProfile", PAGE_W + 10, PAGE_H + 60, "Wanted PvP")
     profile.page = CreateFrame("Frame", nil, profile)
     profile.page:SetSize(PAGE_W, PAGE_H)
     profile.page:SetPoint("TOP", 2, -22)
@@ -834,7 +840,7 @@ local function BuildProfile()
         if spec then GK.ShowInLedger(spec) end
     end)
     profile.open = open
-    LIB.Listen("GKPUBLIC_CHANGED", function() if profile:IsShown() then FillProfile() end end)
+    LIB.Listen("WANTEDPVP_CHANGED", function() if profile:IsShown() then FillProfile() end end)
     GK.OnLook(function() if profile:IsShown() then FillProfile() end end)
 end
 
@@ -897,6 +903,14 @@ local function OnEnemyMenu(_, root, ctx)
     -- and the kill order itself, one click from the enemy: opening the ledger to post one was too much
     -- work (the owner, 2026-11-05). The label says which of the sheet's three cases it will open.
     if GK.MenuLine("menuOrder") then Line(GK.PostLabel(t), function() GK.OpenPost(t) end) end
+    -- Public: hide every kill order on them, for you alone, or show them again (GK.HideTarget)
+    if GK.HideTarget and GK.MenuLine("menuOrder") then
+        local hidden = GK.IsHiddenTarget(t.key)
+        if hidden or GK.OthersOrderOn(t.key, t.guid, LIB.Me()) then
+            Line(hidden and "Show kill orders on them" or "Hide kill orders on them",
+                function() GK.HideTarget(t.key, not hidden) end)
+        end
+    end
     -- the Death Note (Sightings.lua): yours alone, one line that says which way it goes
     if GK.IsTracked and GK.MenuLine("menuDeathNote") then
         local on = GK.IsTracked(t.key)

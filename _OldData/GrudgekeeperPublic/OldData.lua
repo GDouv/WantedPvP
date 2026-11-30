@@ -1,0 +1,5 @@
+-- Wanted PvP - old data.
+-- Grudgekeeper Public became Wanted PvP in 2.0.0, in a folder of its own. The game keeps an addon's saved data under
+-- its folder's name, so this folder keeps the old name: it declares the old saved variables, and nothing else.
+-- Wanted PvP loads after it (OptionalDeps) and copies them over on the first login (Core.lua, TakeOver).
+-- It runs no code of its own.

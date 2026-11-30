@@ -14,7 +14,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 -- The ledger's card laid out for the Inspect window's inside, about 332 x 395 units, at the ledger's
 -- own type sizes (see DETAIL in Window.lua).
 local LAYOUT = { w = 332, face = 78, faceX = 58, faceY = 64, bigY = 108, bigSize = 24, titleX = 110,
@@ -44,7 +44,7 @@ local function Guildie(unit)
 end
 
 --- What our tab shows for a unit: the card, and whether there is an order on them (the tab glows); nil
---- when the Grudgekeeper has nothing to say. A guildie with no score yet still gets a page: it says so,
+--- when the Sheriff has nothing to say. A guildie with no score yet still gets a page: it says so,
 --- which is the one way to see that a guildie hasn't got Grudgekeeper.
 function GK.InspectCard(unit)
     if type(unit) ~= "string" or not UnitExists(unit) or not UnitIsPlayer(unit) then return nil end
@@ -63,8 +63,8 @@ function GK.InspectCard(unit)
         class = Plain(class)
         d = { key = key, unit = unit, c = class, title = GK.Show(key), name = "No score yet",
             info = GK.Describe(Plain(UnitLevel(unit)), class), buttons = {},
-            lines = { "The Grudgekeeper has heard nothing from them. A player's score reaches you from their "
-                .. "own Grudgekeeper - if they have one." } }
+            lines = { "The Sheriff has heard nothing from them. A player's score reaches you from their "
+                .. "own Wanted PvP - if they have one." } }
     elseif GK.AskProfile then
         -- someone on your side outside the guild (2026-11-20): inspecting them asks them for their score, and
         -- only they can answer (Profile.lua); the tab comes once they have, as they have Grudgekeeper
@@ -152,7 +152,7 @@ local function Build()
     local ok, t = pcall(CreateFrame, "Frame", nil, InspectFrame.ModeTabs or InspectFrame, "LargeSideTabButtonTemplate")
     if not ok or not t then return end            -- a client without the side tabs: no tab, nothing broken
     tab = t
-    tab.tooltipText = "Grudgekeeper Public"
+    tab.tooltipText = "Wanted PvP"
     tab.Icon:SetTexture(MEDIA .. "icon")
     -- the icon as big as Blizzard's own: the template leaves its size to the window (Forever's XML)
     local ref = BlizzardTabs()[1]
@@ -182,7 +182,7 @@ local function Build()
     if InspectFrame.UpdateTabs then hooksecurefunc(InspectFrame, "UpdateTabs", Update) end   -- a new unit
     InspectFrame:HookScript("OnShow", Update)
     InspectFrame:HookScript("OnHide", Close)
-    LIB.Listen("GKPUBLIC_CHANGED", function()
+    LIB.Listen("WANTEDPVP_CHANGED", function()
         if InspectFrame:IsShown() then Update() end
     end)
     Update()

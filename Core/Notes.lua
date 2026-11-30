@@ -28,7 +28,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local PREFIX = "GKPubNotes"
+local PREFIX = "WantedPvPNotes"
 GK.NOTES_PREFIX = PREFIX
 local PROTO = 1
 local MAX_TEXT = 200
@@ -91,7 +91,7 @@ function GK.Medal(list, tag)
     for _, preset in ipairs(GK.TAGS[list]) do
         if tag == preset then name = tag:lower():gsub(" ", "_") end
     end
-    return "Interface\\AddOns\\GrudgekeeperPublic\\Media\\" .. MEDAL_ART[list] .. name
+    return "Interface\\AddOns\\WantedPvP\\Media\\" .. MEDAL_ART[list] .. name
 end
 
 --- The medals over a noted player's plate: tags is every tag they got (newest first), counts = { [tag] = how
@@ -346,9 +346,17 @@ local function Kick()
     Pump()
 end
 
+--- Public: are my own notes, marks and votes shared? Off unless the player turns it on (Settings, Sharing): a Shame
+--- list names a real player, of your own side, to the whole server, so it stays the player's own by default.
+function GK.SharesNotes()
+    return GK.db and GK.db.shareNotes == true and GK.Mode and GK.Mode() ~= "private" or false
+end
+
 local function Send(text)
     local guild = LIB.GuildKey()
     if GK.testMode or not GK.InCommunity() or not guild then return false end
+    -- the question (Q) always goes: what others chose to share still comes to us
+    if text:sub(1, 1) ~= "Q" and not GK.SharesNotes() then return false end
     Enqueue(text, guild)
     Kick()
     return true
@@ -692,7 +700,7 @@ local function WriteMark(key, list, also)
     return true
 end
 
---- Put the player on this list of mine and no other, or take them off all mine (list nil): /pgrudge move.
+--- Put the player on this list of mine and no other, or take them off all mine (list nil): /wpvp move.
 function GK.SetMark(key, list)
     return WriteMark(key, list, nil)
 end
@@ -775,7 +783,7 @@ end
 --- May I put a guild on watch, or take it off? An officer or the guild master; the game says which of
 --- them we are, and nobody else (C_GuildInfo.IsGuildOfficer, IsGuildLeader: no unit, no secret).
 function GK.CanWatchGuild()
-    -- Grudgekeeper Public: nobody is an officer of a public channel, so the guild on watch is each player's own
+    -- Wanted PvP: nobody is an officer of a public channel, so the guild on watch is each player's own
     -- choice, kept on this client and never sent (GK.WatchGuild, OnGuildWatch, OwnRecords)
     if true then return true end
     local info = C_GuildInfo
@@ -1032,7 +1040,7 @@ end
 --- The watch, from the officer who set it or passed on by anyone (it is the guild's). Who set it is the
 --- field after; with none, the sender. An older word never undoes a newer one.
 local function OnGuildWatch(sender, f)
-    -- Grudgekeeper Public: anyone could set everyone's watch on a public channel; it stays each player's own
+    -- Wanted PvP: anyone could set everyone's watch on a public channel; it stays each player's own
     if true then return false end
     local ts, del = Ts(f[4]), f[5] == "1"
     local name = GuildName(f[3])
@@ -1069,7 +1077,7 @@ local function OwnRecords()
         end
     end
     -- the watched guild, whoever set it: it is the guild's, and so outlives its officer logging out
-    -- (Grudgekeeper Public: the watch is never sent, see GK.CanWatchGuild)
+    -- (Wanted PvP: the watch is never sent, see GK.CanWatchGuild)
     table.sort(out, function(a, b)
         if a.ts ~= b.ts then return a.ts > b.ts end
         return a.text < b.text
@@ -1088,6 +1096,7 @@ GK.NotesOwnRecords = OwnRecords
 QueueSnapshot = function()
     local guild = LIB.GuildKey()
     if GK.testMode or not GK.InCommunity() or not guild then return false end
+    if not GK.SharesNotes() then return false end         -- kept to this client (GK.SharesNotes)
     for _, rec in ipairs(OwnRecords()) do Enqueue(rec.text, guild, true) end
     Kick()
     return true
@@ -1217,7 +1226,7 @@ LIB.On("PLAYER_LOGIN", function()
     GK.PublicRegister(PREFIX, function(...)
         if not GK.testMode then OnMessage(...) end
     end)
-    -- Grudgekeeper Public: the question waits until we are on the community channel (Public.lua)
+    -- Wanted PvP: the question waits until we are on the community channel (Public.lua)
     local function Ask(tries)
         if not Send(Encode.Q()) and not GK.testMode and tries < 6 then
             C_Timer.After(10, function() Ask(tries + 1) end)

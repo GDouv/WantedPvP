@@ -77,7 +77,7 @@ end
 --- The letter Fill in mail writes: to whom, its subject, its line and the gold - what is still owed on the share.
 --- One function for the letter and its tooltip, so what is shown is what is written. The test panel's debt is to
 --- nobody real: no name and no gold, so a Send can't pay a stranger - but the one to a player you named yourself
---- (/pgrudge owe, Debug.lua), which is written in full, so a real payment can be tried alone. And a line in the
+--- (/wpvp owe, Debug.lua), which is written in full, so a real payment can be tried alone. And a line in the
 --- letter ("kan ikke gjøre så de kan trykke 'pay bounty' når de er ved mail og legge til gold og han som skal motta og
 --- melding?", the owner, 2026-11-22).
 local function Letter(entry)
@@ -157,7 +157,7 @@ local function Row(i)
 end
 
 local function Build()
-    card = GK.MakeFrameSheet("GrudgekeeperPublicOwed", W, 120, "Bounties you owe")
+    card = GK.MakeFrameSheet("WantedPvPOwed", W, 120, "Bounties you owe")
     card.rows = {}
     card.more = card:CreateFontString(nil, "ARTWORK")
     Ink(card.more, GK.FADED, 10)
@@ -191,7 +191,7 @@ local function Update()
     if card.dismissed then return end
     local n = math.min(#owed, MAX_ROWS)
     local first = {}            -- money already given toward a hunter counts on their oldest share only
-    local named                 -- a test's debt to a name you gave (/pgrudge owe): written in full
+    local named                 -- a test's debt to a name you gave (/wpvp owe): written in full
     for i = 1, n do
         local b = card.rows[i] or Row(i)
         local e = owed[i]
@@ -322,5 +322,5 @@ function GK.StartMail()
     end)
     LIB.On("PLAYER_MONEY", TradeDone)
     -- Once per burst of changes (GK.Changed gathers them); Update does nothing while the mail is shut.
-    LIB.Listen("GKPUBLIC_CHANGED", Update)
+    LIB.Listen("WANTEDPVP_CHANGED", Update)
 end

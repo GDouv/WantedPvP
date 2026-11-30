@@ -388,6 +388,7 @@ function GK.SettingsChapters()
         Fact("Score on the leaderboard", function() return Yes(GK.SharesScore()) end),
         Fact("Where you are", function() return Yes(GK.SharesPlace()) end),
         Fact("Answer profile requests", function() return Yes(GK.SharesOutside()) end),
+        Fact("Shame and Kudos notes", function() return Yes(GK.SharesNotes()) end),
         Fact("Public channel", function() return Yes(not GK.db.publicOff) end),
         Ruled(),
         Note("Seals and marks over players are on Nameplates & map. Letters have a page of their own."),
@@ -399,10 +400,10 @@ function GK.SettingsChapters()
         { group = "NOTIFICATIONS", name = "Mine", title = "My notifications",
           intro = "What you see and hear when it happens to you.", rows = mine },
         { group = "NOTIFICATIONS", name = "Community", title = "Community notifications",
-          intro = "When it happens to another Grudgekeeper Public player.", rows = guild },
+          intro = "When it happens to another Wanted PvP player.", rows = guild },
         { group = "NOTIFICATIONS", name = "Warnings", title = "Warnings",
           intro = "Who is near, and who joins your group.", rows = warnings },
-        { group = "GENERAL", name = "Letters", title = "Letters", intro = "Sealed letters from the Grudgekeeper.",
+        { group = "GENERAL", name = "Letters", title = "Letters", intro = "Sealed letters from the Sheriff.",
           rows = {
             Check("anyLetters", "Letters", "News as small sealed letters.", false,
                 function() if GK.NoticeUpdate then GK.NoticeUpdate(false) end end),     -- the icon at once
@@ -422,9 +423,9 @@ function GK.SettingsChapters()
             Ruled(),
             Note("The warning's sound is on Warnings, and the eye over their nameplate on Nameplates & map."),
           } },
-        -- Grudgekeeper Public: the channel everything goes through (Public.lua)
+        -- Wanted PvP: the channel everything goes through (Public.lua)
         { group = "GENERAL", name = "Public channel", title = "Public channel",
-          intro = "The hidden channel every Grudgekeeper Public player shares on.",
+          intro = "The hidden channel every Wanted PvP player shares on.",
           rows = {
             { kind = "check", key = "publicOn", label = "Join the public channel",
               help = "Off: nothing is shared or heard. Your own kills and deaths still count.",
@@ -443,28 +444,32 @@ function GK.SettingsChapters()
             Fact("Heard lately", function() return ("%d players, last 10 min"):format(GK.PublicOnline()) end),
             Fact("Players you ignore", function() return tostring(GK.IgnoredCount()) end),
             Ruled(),
-            Note("/pgrudge ignore <name> drops a player and what they shared, /pgrudge unignore <name> takes them back."),
-            Note("/pgrudge channel <name> starts a community of your own: everyone in it types the same name."),
+            Note("/wpvp ignore <name> drops a player and what they shared, /wpvp unignore <name> takes them back."),
+            Note("/wpvp channel <name> starts a community of your own: everyone in it types the same name."),
           } },
         { group = "GENERAL", name = "Sharing", title = "Sharing", intro = "What others get to see.",
           rows = {
             ShareRow(),
             Shared(Check("share", "Share my score on the public leaderboard",
-                "Your kills, deaths and points, for every Grudgekeeper Public player.",
+                "Your kills, deaths and points, for every Wanted PvP player.",
                 false, function(on) if on then GK.SendBoard() end end)),
-            -- Grudgekeeper Public: a player whose board doesn't have you yet asks you directly (Profile.lua)
+            -- Wanted PvP: a player whose board doesn't have you yet asks you directly (Profile.lua)
             Shared(Check("shareOutside", "Answer profile requests",
                 "Someone who opens your profile before your score reached them asks you.")),
             -- each player's own: it is the victim's client that posts (Guild.lua, GK.AutoOrder). "dette er en
             -- settings for deg selv personlig er det ikke. skrevet som om du bestemmer settingen for hele guilden"
             -- (the owner, 2026-11-22)
+            -- Public: a Shame list names a player of your own side to the whole server (GK.SharesNotes)
+            Shared(Check("shareNotes", "Share my Shame and Kudos notes",
+                "Off: only you see them. On: every player of the addon does.",
+                false, function(on) if on and GK.NotesBroadcast then GK.NotesBroadcast() end end)),
             Shared(Check("autoOrders", "My deaths can post kill orders",
                 "Killed 3 times in 30 min by one enemy, or you are the 5th player they kill in 2 h.")),
           } },
         -- In the game's eight boxes are three pages (2026-11-24): "sidebar items under general burde ha bedre navn. i
         -- hvert fall 'in the game'" (the owner). The right-click menu has a box a line.
         { group = "GENERAL", name = "Nameplates & map", title = "Nameplates & map",
-          intro = "What Grudgekeeper puts on players and on the map.",
+          intro = "What Wanted PvP puts on players and on the map.",
           rows = {
             Check("tooltip", "Line on enemy tooltips", "Only for enemies you have a history with."),
             Check("plateMarks", "Seal over kill order targets", "And an eye over your Death Note. Needs enemy nameplates."),
@@ -476,7 +481,7 @@ function GK.SettingsChapters()
           rows = {
             Columns(10, "ON AN ENEMY", 286, "ON A FRIENDLY PLAYER"),
             Pair(Check("menuFile", "Grudge file", "What players know of them."),
-                Check("menuProfile", "Grudgekeeper profile", "Their title and score.")),
+                Check("menuProfile", "Wanted PvP profile", "Their title and score.")),
             Pair(Check("menuOrder", "Kill order", "Post one, or add to the pot."),
                 Check("menuShame", "Shame", "Put them on it, with a tag.")),
             Pair(Check("menuDeathNote", "Death Note", "Write them in, or take them out."),
@@ -484,10 +489,10 @@ function GK.SettingsChapters()
             Pair(Check("menuGuild", "Track their guild", "Put it on your own watch."),
                 Check("menuNotes", "Their notes", "When someone has written about them.")),
             Ruled(),
-            Note("A line that is off is left out of the menu. With every line off, Grudgekeeper adds nothing to it."),
+            Note("A line that is off is left out of the menu. With every line off, Wanted PvP adds nothing to it."),
           } },
         { group = "GENERAL", name = "Buttons & tabs", title = "Buttons & tabs",
-          intro = "Where Grudgekeeper shows up in the game's own windows.",
+          intro = "Where Wanted PvP shows up in the game's own windows.",
           rows = {
             Check("inspectTab", "Tab on the Inspect window", "Their record and score, right there."),
             { kind = "check", key = "guildButton", label = "Tab on the guild window",
@@ -506,7 +511,7 @@ function GK.SettingsChapters()
           intro = "The ledger, portraits and screenshots.",
           rows = {
             -- the skin dresses the ledger and the notes (GK.SetLook), never these pages; the letters and the
-            -- kill order's poster are the Grudgekeeper's paper in both
+            -- kill order's poster are the Sheriff's paper in both
             { kind = "line", label = "Ledger skin", height = 48, parts = {
                 Drop(212, 180, Cell("look", SKINS, function() return GK.db.look or "parchment" end,
                     function(value) GK.SetLook(value) end)) } },
@@ -1039,7 +1044,7 @@ end
 --- Arrange on screen (Move.lua): these pages close, and open again at Done. The button was "Move things
 --- on screen"; "Edit mode" was the owner's first word for it, and is the game's own for its HUD ("kall
 --- knappen 'edit mode' eller noe annet (ikke forvirr med vanlig edit mode)", 2026-11-13) - so the word
---- Headstart's button and our own /pgrudge arrange already use.
+--- Headstart's button and our own /wpvp arrange already use.
 local function MoveThings()
     if InCombatLockdown() then
         GK.OpenMover()                               -- it says why not
@@ -1138,7 +1143,7 @@ local function Build()
 
     win.chapters, win.pages, win.title = buttons, pages, pageTitle
     -- a setting changed from somewhere else (the minimap button's own menu): drawn again
-    LIB.Listen("GKPUBLIC_CHANGED", function() if win:IsShown() then RefreshPage() end end)
+    LIB.Listen("WANTEDPVP_CHANGED", function() if win:IsShown() then RefreshPage() end end)
 end
 
 --- Open the settings, in a fight too: plain frames, nothing of the game's own. chapter: its name, to turn
@@ -1169,7 +1174,7 @@ function GK.RegisterOptions()
         built = true
         local name = self:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
         name:SetPoint("TOPLEFT", 18, -16)
-        name:SetText("Grudgekeeper Public")
+        name:SetText("Wanted PvP")
         local version = self:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         version:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 8, 1)
         version:SetText("v" .. GK.addonVersion)
@@ -1177,17 +1182,17 @@ function GK.RegisterOptions()
         note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -8)
         note:SetWidth(520)
         note:SetJustifyH("LEFT")
-        note:SetText("Grudgekeeper keeps its settings in its own ledger. The Settings button on the ledger, a "
-            .. "right-click on the minimap button and /pgrudge options open them too.")
+        note:SetText("Wanted PvP keeps its settings in its own ledger. The Settings button on the ledger, a "
+            .. "right-click on the minimap button and /wpvp options open them too.")
         local open = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
         open:SetSize(220, 24)
         open:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -14)
-        open:SetText("Open Grudgekeeper's settings")
+        open:SetText("Open Wanted PvP's settings")
         open:SetScript("OnClick", function() GK.OpenOptions() end)
         self.open = open
     end)
     if Settings and Settings.RegisterCanvasLayoutCategory then
-        category = Settings.RegisterCanvasLayoutCategory(panel, "Grudgekeeper Public")
+        category = Settings.RegisterCanvasLayoutCategory(panel, "Wanted PvP")
         Settings.RegisterAddOnCategory(category)
     end
 end

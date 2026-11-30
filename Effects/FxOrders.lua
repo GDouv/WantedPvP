@@ -66,7 +66,7 @@ end
 --- else the skull (GK.SetPortrait). item.face is the sample's; a real order has the target's key and class (the
 --- order's), and what we kept of their looks: race and sex. Never seen, the order's race does: a man's face
 --- when no sex is known, as an order names none - never a skull while the order knows their class.
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 local function Face(tex, item)
     local face = type(item.face) == "table" and item.face
         or (GK.FaceOf and type(item.targetKey) == "string" and GK.FaceOf(item.targetKey, item.targetClass)) or {}

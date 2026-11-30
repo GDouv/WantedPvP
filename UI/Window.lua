@@ -1,4 +1,4 @@
--- Grudgekeeper - the window (/pgrudge, the minimap button): the Grudgekeeper's ledger, a sheet of parchment
+-- Grudgekeeper - the window (/wpvp, the minimap button): the Sheriff's ledger, a sheet of parchment
 -- in the game's own frame (SettingsFrameTemplate, which Forever draws in bronze), as Guildhall's window is.
 --   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard, Death list,
 --   Grudges, News and You, then a step apart Shame and Kudos (NotesUI.lua adds those two lists).
@@ -15,7 +15,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 local TITLE_FONT = "Fonts\\MORPHEUS.ttf"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 
@@ -262,7 +262,7 @@ local function GrudgesView()
     return grudgesView, GK.WatchedGuild and GK.WatchedGuild()
 end
 
---- Grudgekeeper Public: is Grudges showing our side against the other faction?
+--- Wanted PvP: is Grudges showing our side against the other faction?
 local function FactionView() return grudgesView == "faction" end
 
 --- Is Grudges showing the guild on watch?
@@ -471,7 +471,7 @@ local function WantedItems()
             eye = GK.IsTracked and GK.IsTracked(e.key) or nil,       -- on your Death list
             own = me and e.w.victims[me] and true or nil }
     end
-    return items, "Nobody has killed any of us yet - not that the Grudgekeeper heard of."
+    return items, "Nobody has killed any of us yet - not that the Sheriff heard of."
 end
 
 --- Grudges' third view: the guild on watch, with the versus page beside it - "vi må ha en VS på guilden i vi
@@ -493,7 +493,7 @@ local function GuildItems(guild)
         .. "while the guild is tracked, or named so by another player."):format(guild)
 end
 
---- Grudgekeeper Public: Grudges' Faction view, every enemy our side fought, with the versus page of our faction
+--- Wanted PvP: Grudges' Faction view, every enemy our side fought, with the versus page of our faction
 --- against theirs beside it.
 local function FactionItems()
     local items = {}
@@ -506,7 +506,7 @@ local function FactionItems()
             c1Colour = e.k >= e.d and ours or FADED, rightColour = e.d > e.k and theirs or FADED,
             select = PosterSpec(e.key, e), ts = e.last, own = e.own }
     end
-    return items, "No fight heard of yet. Every kill and death of a Grudgekeeper Public player on your side counts here."
+    return items, "No fight heard of yet. Every kill and death of a Wanted PvP player on your side counts here."
 end
 
 
@@ -884,7 +884,7 @@ local function NewsItems(limit)
                 ts = e.t, own = own, ink = accent, rightColour = accent }
         end
     end
-    return items, "Nothing yet. Kills, deaths and kill orders from everyone who runs Grudgekeeper Public "
+    return items, "Nothing yet. Kills, deaths and kill orders from everyone who runs Wanted PvP "
         .. "show up here."
 end
 
@@ -1036,7 +1036,7 @@ GK.LedgerPages = {
           return on and guild ~= nil
       end,
       versus = function()                                   -- the guild to draw the versus page of, "" with none
-          if FactionView() then return "@faction" end        -- Grudgekeeper Public: our side against theirs
+          if FactionView() then return "@faction" end        -- Wanted PvP: our side against theirs
           local on, guild = GuildView()
           if on then return guild or "" end
           return nil
@@ -1057,7 +1057,7 @@ GK.LedgerPages = {
           -- never the guild's name: of up to 24 letters it ran off the page on two views and was cut to
           -- "WARDENS OF ..." beside Only mine on the third ("lange guild navn kan gjøre det problematisk i
           -- headeren", the owner, 2026-11-22). The name is on the mouse here and on its banner.
-          -- Grudgekeeper Public: our side against the other faction, then the guild on watch (Versus until 1.1.0)
+          -- Wanted PvP: our side against the other faction, then the guild on watch (Versus until 1.1.0)
           out[3] = { text = "Faction", tip = "Our side against theirs", on = view == "faction",
               click = function() grudgesView = "faction" end }
           out[4] = { text = "Guild", tip = guild or "An enemy guild you track", on = view == "guild",
@@ -1300,7 +1300,7 @@ do
 
     local function OurName()
         if GK.shotGuild then return GK.shotGuild end            -- the screenshot mode's made-up guild (Shots.lua)
-        return "Us"           -- Grudgekeeper Public: the community, not one guild
+        return "Us"           -- Wanted PvP: the community, not one guild
     end
 
     --- One banner, its top at the body's, its middle at x.
@@ -1413,7 +1413,7 @@ do
 
     --- The page, made the first time a guild on watch is looked at, over the card's own place.
     function Versus.Build(book, detail, back)
-        local page = CreateFrame("Frame", "GrudgekeeperPublicVersus", book)
+        local page = CreateFrame("Frame", "WantedPvPVersus", book)
         page:SetFrameLevel(detail:GetFrameLevel())
         page:SetAllPoints(detail)                    -- the card's rect, also while the card is hidden
         page:Hide()
@@ -1525,7 +1525,7 @@ do
     end
 
     function Versus.Fill(page, guild, folded)
-        -- Grudgekeeper Public: "@faction" is our whole side against the other faction (Grudges, Faction)
+        -- Wanted PvP: "@faction" is our whole side against the other faction (Grudges, Faction)
         local faction = guild == "@faction"
         if faction then guild = nil end
         local us, them, rows, top, topTheirs, name, enemy
@@ -1902,7 +1902,7 @@ local SHARE_W = 340
 --- Open the sheet that offers one Death Note for the account's characters on this side.
 function GK.OpenAltShare()
     if not altShare then
-        local f = GK.MakeFrameSheet("GrudgekeeperPublicAltShare", SHARE_W, 236, "Combined Death Note?")
+        local f = GK.MakeFrameSheet("WantedPvPAltShare", SHARE_W, 236, "Combined Death Note?")
         local function Para(colour, text, after, gap)
             local fs = f:CreateFontString(nil, "ARTWORK")
             Ink(fs, colour, TEXT_FONT, 12)
@@ -2633,7 +2633,7 @@ local function BuildDetail(page, L)
     page.sign = page:CreateFontString(nil, "ARTWORK")
     Ink(page.sign, INK, TITLE_FONT, 14)
     page.sign:SetPoint("BOTTOMRIGHT", -(L.padX + 2), L.signY)
-    page.sign:SetText("- the Grudgekeeper")
+    page.sign:SetText("- the Sheriff")
     page.buttons = {}
     -- a third, under the first, where the layout has the room (third): a poster's Forget grudge. At its lowest
     -- it stands left of the signature, on its line, so it takes no room from the card's rows.
@@ -3233,13 +3233,13 @@ end
 local function Build()
     -- The game's own frame: its bronze edges, title bar and X. Its flat grey backdrop gives way to the
     -- parchment, where Guildhall puts its wood panel.
-    win = CreateFrame("Frame", "GrudgekeeperPublicFrame", UIParent, "SettingsFrameTemplate")
+    win = CreateFrame("Frame", "WantedPvPFrame", UIParent, "SettingsFrameTemplate")
     win:SetSize(OPEN.W, OPEN.H)
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:SetPoint("CENTER", 0, 30)
     if type(win.Bg) == "table" then win.Bg:Hide() end
-    if type(win.NineSlice) == "table" and win.NineSlice.Text then win.NineSlice.Text:SetText("Grudgekeeper Public") end
+    if type(win.NineSlice) == "table" and win.NineSlice.Text then win.NineSlice.Text:SetText("Wanted PvP") end
     win.sheet = win:CreateTexture(nil, "BACKGROUND")       -- the look's background (Layout)
     win.sheet:SetPoint("TOPLEFT", 7, -18)
     win.sheet:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -3255,7 +3255,7 @@ local function Build()
     BuildDetail(win.detail)
     -- the settings' page (Options.lua draws on it): the whole frame, as their own window was, so what is
     -- on it sits where it sat there
-    win.settingsPage = CreateFrame("Frame", "GrudgekeeperPublicSettings", win)
+    win.settingsPage = CreateFrame("Frame", "WantedPvPSettings", win)
     win.settingsPage:SetFrameLevel(level + 3)
     win.settingsPage:SetAllPoints()
     win.settingsPage:Hide()
@@ -3368,7 +3368,7 @@ local function Build()
     end
     win.settings = TitleButton("button_settings", fold, function()
         if settingsOn then return { SETTINGS or "Settings", "Back to the ledger: click again, or any tab." } end
-        return { SETTINGS or "Settings", "Grudgekeeper's settings: letters, warnings, sharing, the look." }
+        return { SETTINGS or "Settings", "Wanted PvP's settings: letters, warnings, sharing, the look." }
     end, function()
         -- the settings (Options.lua), a page of the ledger over both of its own; pressed in while they are up
         if settingsOn then
@@ -3803,4 +3803,4 @@ function GK.LedgerFrames()
 end
 
 -- Once per burst of changes (GK.Changed gathers them); Refresh returns at once while the book is shut.
-LIB.Listen("GKPUBLIC_CHANGED", function() Refresh() end)
+LIB.Listen("WANTEDPVP_CHANGED", function() Refresh() end)

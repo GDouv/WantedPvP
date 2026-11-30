@@ -19,7 +19,7 @@ local ADDON, GK = ...
 GK.FX = GK.FX or {}
 GK.TOASTFX = GK.TOASTFX or {}
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 
 -- each title's metal, by its key (GK.TITLES, Core.lua): 1 iron, 2 bronze, 3 gold
 local TIER = { cutthroat = 1, bloodhound = 1, headhunter = 1, slayer = 1, executioner = 2, oathsworn = 2, avenger = 2,

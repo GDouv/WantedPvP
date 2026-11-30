@@ -8,7 +8,7 @@
 --      frame, overlapping what was under it, and a different page from another view than Chat ("det var
 --      lagt på så det overlappet ting og hadde ikke noe rammer ... gjør det hele til en grudgekeeper tab").
 --      So the page covers everything inside the window's frame - the list of clubs too - and is the same
---      page whatever the game was on. The guild's crest gives way to the Grudgekeeper's face.
+--      page whatever the game was on. The guild's crest gives way to the Sheriff's face.
 --   2. One sheet of parchment with ruled lines, the chat a faint box on it ("ser bedre ut. men selve
 --      chatten vil jeg ha bedre. og rammer inni osv kunne vært bedre"). So every part is a panel with a
 --      line round it and a leather band for its name, and the chat is a chat: dark, in the game's own
@@ -61,7 +61,7 @@ local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 local Secret = GK.Secret
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 
 -- The game's tabs down the window's right edge, top to bottom (CommunitiesFrame.xml).
 local THEIR_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
@@ -711,7 +711,7 @@ local function Build()
     view.guild:SetPoint("TOPLEFT", 64, -7)
     local under = Text(view, GK.FADED, GK.TEXT_FONT, 11)
     under:SetPoint("TOPLEFT", 65, -29)
-    under:SetText("The Grudgekeeper's ledger")
+    under:SetText("The Sheriff's ledger")
     view.open = GK.MakeButton(view, 130, 22)
     view.open:SetPoint("TOPRIGHT", -10, -13)
     view.open:SetText("Open the ledger")
@@ -740,7 +740,7 @@ end
 --- How many of the guild are in the game, in words; nothing when the game has not been told yet (the
 --- roster is the game's to ask for, and it has asked by the time its guild window is open).
 local function Online()
-    -- Grudgekeeper Public: the community heard in the last ten minutes (Public.lua), not the guild roster
+    -- Wanted PvP: the community heard in the last ten minutes (Public.lua), not the guild roster
     local n = GK.PublicOnline and GK.PublicOnline() or 0
     if not GK.InCommunity() then return "not on the channel yet" end
     return ("%d heard lately"):format(n)
@@ -770,7 +770,7 @@ end
 Fill = function()
     local you, orders, board = view.you, view.orders, view.board
     local me, c, week = LIB.Me(), GK.char, GK.Week()
-    view.guild:SetText("Grudgekeeper Public")
+    view.guild:SetText("Wanted PvP")
     view.resets:SetText(WeekEnds())
     view.online:SetText(Online())
 
@@ -1047,7 +1047,7 @@ function GK.StartGuildTab()
         if name == "Blizzard_Communities" then Attach() end
     end)
     -- only while the page is up: a kill, an order or a score from the guild shows on it at once
-    LIB.Listen("GKPUBLIC_CHANGED", function()
+    LIB.Listen("WANTEDPVP_CHANGED", function()
         if view and view:IsVisible() then Fill() end
     end)
     GK.OnLook(function()

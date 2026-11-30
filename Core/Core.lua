@@ -49,7 +49,7 @@ function Lib.FullName(name)
     return GK.PlayerKey(name)
 end
 
---- Grudgekeeper Public: the shared store is the community's, not a guild's (Public.lua). Every place that asked
+--- Wanted PvP: the shared store is the community's, not a guild's (Public.lua). Every place that asked
 --- "which guild's store" now gets the one community store, whatever guild the player is in, or none.
 function Lib.GuildKey()
     return GK.PUBLIC_STORE or "Public"
@@ -98,7 +98,7 @@ local LIB = Lib
 -- The release, from the TOC. Its own name: GK.version is the count of changes (GK.Changed), and was
 -- this until 1.4.0 - the settings page and the help said "v" and that count.
 GK.addonVersion = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?"
-GK.TAG = "|cffc8281eGrudgekeeper Public|r"
+GK.TAG = "|cffc8281eWanted PvP|r"
 local TAG = GK.TAG
 
 -- Account settings; the settings page (Options.lua) says what each one does.
@@ -164,10 +164,11 @@ local defaults = {
     revengeMine = "splash",  -- your revenge: you got one who had killed you since you last got them
     revengeGuild = "off",    -- a guildie's: in a big guild somebody always has one
     grudgeMine = "toast",    -- you got one who led over you, no revenge: where you stand now (Announce.lua, GK_GRUDGE)
-    -- Grudgekeeper Public: the community is a whole server, so its toasts start held to your zone
+    -- Wanted PvP: the community is a whole server, so its toasts start held to your zone
     guildZoneOnly = true,    -- a member's only when they are in your zone
     communityCloseOnly = false, -- a member's only when they are in your guild or on your friends list (Announce.lua)
-    publicOff = false,       -- true: the public channel is left, nothing is shared or heard (Public.lua)
+    publicOff = false,
+    shareNotes = false,      -- my Shame and Kudos notes, marks and votes go to everyone (Notes.lua, GK.SharesNotes)       -- true: the public channel is left, nothing is shared or heard (Public.lua)
     -- The sounds, each side's its own under its page's Play sounds: "sounds bør være delt, settings for dine egne,
     -- settings for guildies. og hvis du unchecker 'Play sounds' bør alle ... bli skrudd av men også låse/grey out"
     -- (the owner, 2026-11-22). A master off leaves each box's own pick as it was, for when it is on again.
@@ -1137,15 +1138,15 @@ end
 -- 2026-11-10: "ta de to ut. fjern warhorn"): a soundtrack's music has no place in a public package, and
 -- the game's own sounds below say "warning" well enough.
 local SOUND_FILES = {
-    { "makke", "Måkke ta med han", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\makke.mp3", guild = "YippYapp" },
-    -- the Grudgekeeper calling out each spree tier (ElevenLabs, 2026-11-12). spree: offered for the spree
+    { "makke", "Måkke ta med han", "Interface\\AddOns\\WantedPvP\\Media\\makke.mp3", guild = "YippYapp" },
+    -- the Sheriff calling out each spree tier (ElevenLabs, 2026-11-12). spree: offered for the spree
     -- announcements only, never for a target near or a Shame player: "lydene er kun for spree og slikt, ikke
     -- for normalt" (the owner, 2026-11-12)
-    { "voice_bloodied", "Voice: Bloodied", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_bloodied.mp3", spree = true },
-    { "voice_merciless", "Voice: Merciless", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_merciless.mp3", spree = true },
-    { "voice_butcher", "Voice: Butcher", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_butcher.mp3", spree = true },
-    { "voice_reaper", "Voice: Reaper", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_reaper.mp3", spree = true },
-    { "voice_grudgebound", "Voice: Grudgebound", "Interface\\AddOns\\GrudgekeeperPublic\\Media\\voice_grudgebound.mp3",
+    { "voice_bloodied", "Voice: Bloodied", "Interface\\AddOns\\WantedPvP\\Media\\voice_bloodied.mp3", spree = true },
+    { "voice_merciless", "Voice: Merciless", "Interface\\AddOns\\WantedPvP\\Media\\voice_merciless.mp3", spree = true },
+    { "voice_butcher", "Voice: Butcher", "Interface\\AddOns\\WantedPvP\\Media\\voice_butcher.mp3", spree = true },
+    { "voice_reaper", "Voice: Reaper", "Interface\\AddOns\\WantedPvP\\Media\\voice_reaper.mp3", spree = true },
+    { "voice_grudgebound", "Voice: Grudgebound", "Interface\\AddOns\\WantedPvP\\Media\\voice_grudgebound.mp3",
       spree = true },
 }
 -- A moment told on screen and the setting that is its sound, on or off (Announce.lua); a spree's step is spreeSound.
@@ -1246,7 +1247,7 @@ local function Gone(pick)
     return true
 end
 
---- Whether a pick is one of the Grudgekeeper's voice lines, which are for the spree announcements only.
+--- Whether a pick is one of the Sheriff's voice lines, which are for the spree announcements only.
 local function SpreeOnly(pick)
     local name = type(pick) == "string" and pick:match("^file:(.+)$")
     if not name then return false end
@@ -1292,7 +1293,7 @@ local function SharedSounds()
 end
 
 --- Every sound there is to pick, { { key, label } }: none, ours, the game's, then other addons' by name.
---- Never the Grudgekeeper's voice lines: a pick plays it, and hearing them ahead spoils the sprees (2026-11-22).
+--- Never the Sheriff's voice lines: a pick plays it, and hearing them ahead spoils the sprees (2026-11-22).
 function GK.SoundChoices()
     local list = { { "off", "None" } }
     for _, s in ipairs(SOUND_FILES) do
@@ -1439,7 +1440,7 @@ local changePending = false
 GK.version = 0
 local function FireChanged()
     changePending = false
-    LIB.Fire("GKPUBLIC_CHANGED")
+    LIB.Fire("WANTEDPVP_CHANGED")
 end
 function GK.Changed()
     GK.version = GK.version + 1
@@ -1457,7 +1458,7 @@ local MAX_FOES, MAX_LOG = 400, 200
 --- it is a store of your own. While the client hasn't said which guild yet (early at login) it is the
 --- last one this character was in, so nothing lands in a store of its own for a minute.
 function GK.Store()
-    -- Grudgekeeper Public: always the community's store (Lib.GuildKey)
+    -- Wanted PvP: always the community's store (Lib.GuildKey)
     local key = LIB.GuildKey()
     local g = GK.db.guilds[key]
     if not g then
@@ -1611,57 +1612,57 @@ local function TooltipLines(add)
     if of > 1 then add(("#%d of %d on the leaderboard"):format(rank, of), 1, 0.82, 0) end
     local open = GK.OpenOrders and #GK.OpenOrders() or 0
     if open > 0 then add(("%d open kill order%s"):format(open, open == 1 and "" or "s"), 1, 0.5, 0.4) end
-    add("Left-click: open Grudgekeeper", 0.8, 0.8, 0.8)
+    add("Left-click: open Wanted PvP", 0.8, 0.8, 0.8)
     add("Right-click: settings", 0.8, 0.8, 0.8)
 end
 
-function GrudgekeeperPublic_OnAddonCompartmentClick(_, button) OnIconClick(button) end
-function GrudgekeeperPublic_OnAddonCompartmentEnter(_, menuButton)
+function WantedPvP_OnAddonCompartmentClick(_, button) OnIconClick(button) end
+function WantedPvP_OnAddonCompartmentEnter(_, menuButton)
     GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
     TooltipLines(function(...) GameTooltip:AddLine(...) end)
     GameTooltip:Show()
 end
-function GrudgekeeperPublic_OnAddonCompartmentLeave() GameTooltip:Hide() end
+function WantedPvP_OnAddonCompartmentLeave() GameTooltip:Hide() end
 
 -- A minimap button of its own, straight through LibDBIcon: Grudgekeeper is not one of the YippYapp
 -- addons, so it doesn't sit behind their shared button.
-local ICON = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\minimap"
+local ICON = "Interface\\AddOns\\WantedPvP\\Media\\minimap"
 local function RegisterMinimap()
     local ldb, dbicon = LibStub("LibDataBroker-1.1", true), LibStub("LibDBIcon-1.0", true)
     if not (ldb and dbicon) then return end
-    local obj = ldb:GetDataObjectByName("Grudgekeeper Public")
-        or ldb:NewDataObject("Grudgekeeper Public", { type = "launcher", icon = ICON, label = "Grudgekeeper Public" })
+    local obj = ldb:GetDataObjectByName("Wanted PvP")
+        or ldb:NewDataObject("Wanted PvP", { type = "launcher", icon = ICON, label = "Wanted PvP" })
     if not obj then return end
     obj.OnClick = function(_, button) OnIconClick(button) end
     obj.OnTooltipShow = function(tt) TooltipLines(function(...) tt:AddLine(...) end) end
-    if not dbicon:IsRegistered("Grudgekeeper Public") then dbicon:Register("Grudgekeeper Public", obj, GK.db.minimap) end
+    if not dbicon:IsRegistered("Wanted PvP") then dbicon:Register("Wanted PvP", obj, GK.db.minimap) end
 end
 
 function GK.SetMinimapShown(on)
     GK.db.minimap.hide = not on
     local dbicon = LibStub("LibDBIcon-1.0", true)
     if not dbicon then return end
-    if on then dbicon:Show("Grudgekeeper Public") else dbicon:Hide("Grudgekeeper Public") end
+    if on then dbicon:Show("Wanted PvP") else dbicon:Hide("Wanted PvP") end
 end
 
 local function Help()
     print(TAG .. " v" .. GK.addonVersion .. " commands:")
-    print("  /pgrudge  - open the window: kill orders, the leaderboard, your Death Note, grudges")
-    print("  /pgrudge post  - write a kill order on your target (no enemy targeted: it asks who)")
-    print("  /pgrudge letters  - read your letters")
-    print("  /pgrudge test  - four sample letters, to see what they look like")
-    print("  /pgrudge news  - the patch notes of this version")
-    print("  /pgrudge arrange  - put the letter icon, the splash and the toasts where you want them")
-    print("  /pgrudge spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
-    print("  /pgrudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
-    print("  /pgrudge options  - open the settings")
-    print("  /pgrudge guild  - track an enemy guild by its name (your own choice, not shared)")
+    print("  /wpvp  - open the window: kill orders, the leaderboard, your Death Note, grudges")
+    print("  /wpvp post  - write a kill order on your target (no enemy targeted: it asks who)")
+    print("  /wpvp letters  - read your letters")
+    print("  /wpvp test  - four sample letters, to see what they look like")
+    print("  /wpvp news  - the patch notes of this version")
+    print("  /wpvp arrange  - put the letter icon, the splash and the toasts where you want them")
+    print("  /wpvp spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
+    print("  /wpvp rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
+    print("  /wpvp options  - open the settings")
+    print("  /wpvp guild  - track an enemy guild by its name (your own choice, not shared)")
     if GK.PublicHelp then GK.PublicHelp() end
 end
 
-SLASH_GRUDGEKEEPERPUB1 = "/pgrudge"
-SLASH_GRUDGEKEEPERPUB2 = "/grudgepublic"
-SlashCmdList.GRUDGEKEEPERPUB = function(msg)
+SLASH_WANTEDPVP1 = "/wpvp"
+SLASH_WANTEDPVP2 = "/wantedpvp"
+SlashCmdList.WANTEDPVP = function(msg)
     local cmd = strtrim((msg or ""):lower())
     if cmd == "" then
         GK.ToggleWindow()
@@ -1709,7 +1710,7 @@ SlashCmdList.GRUDGEKEEPERPUB = function(msg)
     end
 end
 
---- /pgrudge debug: what the addon can see right now, for telling us what this client allows.
+--- /wpvp debug: what the addon can see right now, for telling us what this client allows.
 function GK.Debug()
     local inside, kind = IsInInstance()
     print(("%s debug: faction %s, guild %s, in instance %s (%s)"):format(TAG, tostring(UnitFactionGroup("player")),
@@ -1730,11 +1731,11 @@ function GK.Debug()
 end
 
 -- ---------------------------------------------------------------------------
--- The two skins (GK.db.look): the Grudgekeeper's parchment, and the game's own classic dark panels in gold
+-- The two skins (GK.db.look): the Sheriff's parchment, and the game's own classic dark panels in gold
 -- and white, as Guild Grudge had them ("lage en classic stil som setter bakgrunner osv til classic
 -- fargene og ikke parchments" - "vi vil ha 2 skins", the owner, 2026-11-06). They dress the windows in the
 -- game's frame: the ledger, the note and the who-picker. The letters, the kill order's scroll and the
--- profile cards are the Grudgekeeper's own paper in both.
+-- profile cards are the Sheriff's own paper in both.
 -- Whatever a skin dresses is drawn in GK.INK, GK.FADED or GK.BLOOD, through GK.Ink and GK.Paint, which
 -- remember what they drew: a skin writes its colours into those three tables (every file holds the same
 -- tables) and GK.SetLook draws it all again, then calls what GK.OnLook registered - a window's
@@ -1826,7 +1827,7 @@ local function Family(file, size, flags)
             members[#members + 1] = { alphabet = a[1], file = a[2][file] or a[3], height = size, flags = flags }
         end
         familyCount = familyCount + 1
-        local ok, made = pcall(CreateFontFamily, "GrudgekeeperPublicFont" .. familyCount, members)
+        local ok, made = pcall(CreateFontFamily, "WantedPvPFont" .. familyCount, members)
         family = ok and made or false
         families[id] = family
     end
@@ -2081,16 +2082,59 @@ end
 -- ---------------------------------------------------------------------------
 -- Startup
 -- ---------------------------------------------------------------------------
+-- Wanted PvP was Grudgekeeper Public until 2.0.0. Its saved data (GrudgekeeperPublicDB, and each character's
+-- GrudgekeeperPublicCharDB) is read by the small "GrudgekeeperPublic" folder that ships beside this one: it does
+-- nothing but declare them, and our TOC loads it first (OptionalDeps). On the first login with nothing of ours yet,
+-- a copy of the old data becomes ours. The old tables are left as they were, marked moved.
+local function TakeOver()
+    local moved = false
+    local old = rawget(_G, "GrudgekeeperPublicDB")
+    if WantedPvPDB == nil and type(old) == "table" and not old.movedToWantedPvP then
+        WantedPvPDB = CopyTable(old)
+        WantedPvPDB.newsSeen = WantedPvPDB.newsSeen or "1.14.0"     -- so the "what's new" letter comes
+        old.movedToWantedPvP = time()
+        moved = true
+    end
+    local oldChar = rawget(_G, "GrudgekeeperPublicCharDB")
+    if WantedPvPCharDB == nil and type(oldChar) == "table" and not oldChar.movedToWantedPvP then
+        WantedPvPCharDB = CopyTable(oldChar)
+        oldChar.movedToWantedPvP = time()
+        moved = true
+    end
+    return moved
+end
+
+--- The old addon itself, still installed and enabled (not the data folder that replaces it): it must go.
+local function OldAddonRunning()
+    local get = C_AddOns and C_AddOns.GetAddOnMetadata
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("GrudgekeeperPublic")
+    if not (get and loaded) then return false end
+    return get("GrudgekeeperPublic", "X-Data-Only") == nil
+end
+
 LIB.On("PLAYER_LOGIN", function()
-    local fresh = GrudgekeeperPublicDB == nil             -- a first install: no "what's new" (GK.DeliverNews)
-    MoveNotifications(GrudgekeeperPublicDB)
-    MoveRevenge(GrudgekeeperPublicDB)
-    GK.db = LIB.PrepareDB(GrudgekeeperPublicDB, defaults, nil, 1)
+    local moved = TakeOver()
+    if moved then
+        C_Timer.After(10, function()
+            print(GK.TAG .. ": Grudgekeeper Public is now Wanted PvP. Your scores, Death Note, kill orders and settings "
+                .. "came with it. Type /wpvp to open it.")
+        end)
+    end
+    if OldAddonRunning() then
+        C_Timer.After(14, function()
+            print(GK.TAG .. ": the old Grudgekeeper Public is still enabled. Wanted PvP replaces it: disable it in the "
+                .. "AddOn list, or delete its folder, so only one of them runs.")
+        end)
+    end
+    local fresh = WantedPvPDB == nil             -- a first install: no "what's new" (GK.DeliverNews)
+    MoveNotifications(WantedPvPDB)
+    MoveRevenge(WantedPvPDB)
+    GK.db = LIB.PrepareDB(WantedPvPDB, defaults, nil, 1)
     GK.db.notifyV2 = true
-    GrudgekeeperPublicDB = GK.db
+    WantedPvPDB = GK.db
     GK.UseLook(GK.db.look)
-    GK.char = LIB.PrepareDB(GrudgekeeperPublicCharDB, charDefaults, nil, 1)
-    GrudgekeeperPublicCharDB = GK.char
+    GK.char = LIB.PrepareDB(WantedPvPCharDB, charDefaults, nil, 1)
+    WantedPvPCharDB = GK.char
     -- Ours for LibForever to remember this character's realm in, and to find it in our own old keys where the
     -- client names none (Forever's 1.60.1.71037, 2026-11-20: LIB.Realm). Before the store is first asked for.
     if LIB.RegisterSavedTable then
@@ -2135,7 +2179,7 @@ LIB.On("PLAYER_LOGIN", function()
         GK.db.modesSplit = true
     end
     GK.db.unitMenu = nil
-    -- Grudgekeeper Public 1.0.2: 1.0.0 and 1.0.1 started with every member's toasts from the whole server; each
+    -- Wanted PvP 1.0.2: 1.0.0 and 1.0.1 started with every member's toasts from the whole server; each
     -- account is moved to "only in my zone" once, and keeps what it picks after.
     if not GK.db.publicZone102 then GK.db.guildZoneOnly, GK.db.publicZone102 = true, true end
     GK.ClaimPC(GK.char)

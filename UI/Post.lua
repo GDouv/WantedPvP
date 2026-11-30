@@ -12,7 +12,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -260,7 +260,7 @@ end
 -- The poster
 -- ---------------------------------------------------------------------------
 local function Build(parent)
-    frame = CreateFrame("Frame", "GrudgekeeperPublicPost", parent)
+    frame = CreateFrame("Frame", "WantedPvPPost", parent)
     frame:SetSize(W, H)
     frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 304, -22)
     -- the paper over the face: the window is a hole in it
@@ -412,8 +412,14 @@ function GK.PostPlan(t)
         p.case = mine and "change" or "new"
         p.title, p.bounty = "KILL ORDER", "Bounty"
         -- one line on the poster where three sentences stood: nothing is taken now, and it runs a week
-        p.small = "You pay it by mail when it's fulfilled - runs 7 days"
+        -- Public: between strangers a bounty is a promise kept on trust (the poster's record is on the order's card)
+        p.small = "You pay it by mail when it's fulfilled, on trust - runs 7 days"
         p.button = mine and "Change it" or "Seal it"
+        -- Public: the guards (Guild.lua, GK.OrderBlocked): said here, before anything is typed
+        if not mine and GK.OrderBlocked then
+            local why = GK.OrderBlocked(LIB.Me(), UnitLevel and UnitLevel("player"), t, nil)
+            if why then p.small, p.blocked = why, true end
+        end
         p.amount = mine and mine.reward or 0
         -- a new one where you have as many open as there can be: your list, to withdraw one (ShowFull)
         if not mine then
@@ -469,6 +475,7 @@ Dress = function(t)
     frame.small:SetText(plan.small)
     frame.small:SetPoint("TOP", 0, -(plan.asksWhy and L.small or L.smallPot))   -- into the why's room when it has none
     frame.seal:SetText(plan.button)
+    if frame.seal.SetEnabled then frame.seal:SetEnabled(not plan.blocked) end        -- Public: a guard says no
     frame.noteBox:SetShown(plan.asksWhy)
     local amount = plan.amount
     frame.gold:SetText(amount >= 10000 and tostring(math.floor(amount / 10000)) or "")
@@ -497,7 +504,7 @@ function GK.OpenPost(t)
     GK.OpenPicker("order", t)
 end
 
---- /pgrudge post: an order on your target, if that is an enemy player - else the who-picker (Pick.lua),
+--- /wpvp post: an order on your target, if that is an enemy player - else the who-picker (Pick.lua),
 --- rather than a chat line nobody reads.
 function GK.PostOnTarget()
     local u = GK.ReadUnit("target")

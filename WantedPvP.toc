@@ -1,18 +1,19 @@
 ## Interface: 16001
-## Title: Grudgekeeper Public
-## Notes: Grudgekeeper for everyone, not only your guild: who you killed, who killed you and how often, a public leaderboard, and kill orders with a bounty, shared on a hidden public channel by every player who runs it. A fork of Grudgekeeper by vebjorn (MIT).
-## Author: vebjorn (Grudgekeeper); public fork
-## Version: 1.1.1
-## X-Based-On: Grudgekeeper 1.14.0
-## IconTexture: Interface\AddOns\GrudgekeeperPublic\Media\icon
-## SavedVariables: GrudgekeeperPublicDB
-## SavedVariablesPerCharacter: GrudgekeeperPublicCharDB
-## AddonCompartmentFunc: GrudgekeeperPublic_OnAddonCompartmentClick
-## AddonCompartmentFuncOnEnter: GrudgekeeperPublic_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: GrudgekeeperPublic_OnAddonCompartmentLeave
+## Title: Wanted PvP
+## Notes: World PvP for your whole side: who you killed, who killed you, a public leaderboard, and kill orders with bounties, shared with every player who runs it. Based on Grudgekeeper by vebjorn (MIT).
+## Author: GDouv - based on Grudgekeeper by vebjorn
+## Version: 2.0.0
+## X-Based-On: Grudgekeeper 1.14.0 by vebjorn (MIT), https://github.com/vBaustad/Grudgekeeper
+## X-Website: https://github.com/GDouv/WantedPvP
+## IconTexture: Interface\AddOns\WantedPvP\Media\icon
+## SavedVariables: WantedPvPDB
+## SavedVariablesPerCharacter: WantedPvPCharDB
+## OptionalDeps: GrudgekeeperPublic
+## AddonCompartmentFunc: WantedPvP_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: WantedPvP_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: WantedPvP_OnAddonCompartmentLeave
 ## Category: PvP
 ## X-Category: PvP
-## X-Original: Grudgekeeper by vebjorn, https://github.com/vBaustad/Grudgekeeper
 ## X-License: MIT
 
 Libs\LibStub\LibStub.lua
@@ -61,4 +62,4 @@ UI\Inspect.lua
 UI\MapPins.lua
 UI\MapPins.xml
 UI\Options.lua
-# the test panel (/pgrudge debug) and the store page's pictures (/pgrudge shots): ours, not in the download
+# the test panel (/wpvp debug) and the store page's pictures (/wpvp shots): ours, not in the download

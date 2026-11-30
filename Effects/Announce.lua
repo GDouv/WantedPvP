@@ -21,7 +21,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 local SPLASH_FADE, SPLASH_POP = 0.6, 0.25
 local TOAST_FADE, MAX_TOASTS = 0.6, 4
 -- How long one shows before it fades is the player's to say (GK.db.announceTime, Options.lua): a toast
@@ -40,7 +40,7 @@ local function SplashHold() return ToastHold() / 2 end
 -- replay at once, long after it mattered. The oldest goes.
 local MAX_HELD = 30
 
--- The sound of each kind, the Grudgekeeper calling out each tier and a call for each other moment. They are ours:
+-- The sound of each kind, the Sheriff calling out each tier and a call for each other moment. They are ours:
 -- each is on or off and none is picked ("vi har jo allerede lagd lyder for det andre", the owner, 2026-11-22).
 local DEFAULT_SOUNDS = {
     bloodied = "file:voice_bloodied",
@@ -163,7 +163,7 @@ local function PlaceSplash()
 end
 
 local function BuildSplash()
-    splash = CreateFrame("Frame", "GrudgekeeperPublicSplash", UIParent)
+    splash = CreateFrame("Frame", "WantedPvPSplash", UIParent)
     splash:SetFrameStrata("HIGH")
     splash:EnableMouse(false)
     -- Two thirds of the first try, which took too much of the screen (dakristia, who built it, 2026-11-12).
@@ -665,7 +665,7 @@ local function InMyZone(zone)
 end
 
 --- A guildie's that may be told at all, by where they are.
---- Grudgekeeper Public: one of my guild or my friends list - the community is a whole server, so the toasts can
+--- Wanted PvP: one of my guild or my friends list - the community is a whole server, so the toasts can
 --- be held to the players you know (GK.db.communityCloseOnly).
 local function Close(who)
     if type(who) ~= "string" then return false end
@@ -863,10 +863,10 @@ end)
 local function SampleEnemy() return GK.shotSample and GK.shotSample.enemy or "Glue Enjoyer" end
 local function SampleGuildie() return GK.shotSample and GK.shotSample.guildie or "Kari" end
 
--- what /pgrudge spree <what> shows: a tier, a number of kills, Reaper's two, a spree ended or a tormentor
+-- what /wpvp spree <what> shows: a tier, a number of kills, Reaper's two, a spree ended or a tormentor
 local SAMPLE_KILLS = { bloodied = 3, merciless = 5, butcher = 7, reaper = 10, scythe = 10, smoke = 10, grudgebound = 15 }
 
---- /pgrudge spree: a sample splash and a sample toast, whatever the settings and the when-rules say.
+--- /wpvp spree: a sample splash and a sample toast, whatever the settings and the when-rules say.
 --- what: a tier's key, "scythe" or "smoke" (Reaper's two), a spree's kills ("20", "100"), "ended" or
 --- "tormentor"; none: Butcher, as before. A tier's toast is as your own spree's, with its effect; a spree
 --- ended's toast shatters as its splash does. "fulfilled": a kill order fulfilled, yours as a splash and a
@@ -941,10 +941,10 @@ function GK.AnnounceSample(what)
         toastEffect = GK.ToastEffect("spree", true) })
 end
 
---- /pgrudge rank: a new title's sample, yours as a splash and Kari's as a toast, whatever the settings say.
+--- /wpvp rank: a new title's sample, yours as a splash and Kari's as a toast, whatever the settings say.
 --- what: a title, by name ("nemesis", "dread reaper"); none or one there is not: Oathsworn. Returns the title.
 function GK.RankSample(what)
-    -- /pgrudge rank all: every title in turn - yours as splashes queued one after another as real ones are, and
+    -- /wpvp rank all: every title in turn - yours as splashes queued one after another as real ones are, and
     -- Kari's toasts beside them, 2.5 s apart (four show at once). Returns how many.
     if what and what:lower() == "all" then
         local n = 0

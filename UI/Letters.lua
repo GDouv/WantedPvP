@@ -5,7 +5,7 @@
 --   an ORDER's, with the face of whom it is about and the bounty under it:
 --     order     KILL ORDER       a guildie put a price on someone       red seal
 --     complete  ORDER COMPLETE   an order was fulfilled                 broken seal, FULFILLED stamp
---   a NOTE, written by "the Grudgekeeper", with his own portrait:
+--   a NOTE, written by "the Sheriff", with his own portrait:
 --     kill      A new title      a kill earned you one: where you stand  red seal
 --     slain     Slain            someone killed you                     black seal, blood
 --     paid      Bounty paid      the poster paid you                    red seal
@@ -16,7 +16,7 @@ local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
 local MAX_LETTERS = 30
-local MEDIA = "Interface\\AddOns\\GrudgekeeperPublic\\Media\\"
+local MEDIA = "Interface\\AddOns\\WantedPvP\\Media\\"
 local TITLE_FONT = "Fonts\\MORPHEUS.ttf"
 local TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
@@ -255,7 +255,7 @@ end
 --- The test panel's What's new: a real letter's way in, for nobody's news (Debug.lua).
 function GK.NewsForTest() return Add("news", { sample = true }, true) end
 
---- /pgrudge test: one of each, so the look can be judged without a fight. Marked as samples: their
+--- /wpvp test: one of each, so the look can be judged without a fight. Marked as samples: their
 --- buttons do nothing and they count for nothing.
 function GK.SampleLetters()
     local me = LIB.Me() or "you"
@@ -281,8 +281,8 @@ end
 -- of its own. Someone who skipped a release gets each letter they missed, oldest first: 1.5.0's came the
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
--- Grudgekeeper Public: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0" }
+-- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -346,6 +346,11 @@ local NEWS_WORDS = {
         "",
         "The enemy guild you track is on Guild, beside it. The patch notes say the rest.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.1.0") end },
+    ["2.0.0"] = { "A new name", {
+        "Grudgekeeper Public is Wanted PvP now. Your scores, your Death Note and your settings came with you.",
+        "",
+        "Kill orders have rules now, so nobody is hunted without end, and your Shame and Kudos notes are yours alone unless you share them.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.0.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -381,19 +386,19 @@ end
 -- "isteden for parchment for nye endringer i addonen, lag en standard frame som følger stilen valgt i settings, med
 -- bronze rammen osv fra spillet (samme som add to kill order) med fin punkliste osv og mer som vanlig patch notes ...
 -- jeg vil ha Patch notes og noe mer forklarende under noen punkter om det trengs" (the owner, 2026-11-23). An update's
--- letter by the icon still says there is news; opening it opens these. /pgrudge news opens the latest.
+-- letter by the icon still says there is news; opening it opens these. /wpvp news opens the latest.
 -- { version, date, { { heading, { { lead, text, more } ... } } ... }, button }: more is the line under a point, when
 -- it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med en 'open settings'
 -- knapp som kan sende de til settings", the owner, 2026-11-24).
--- Grudgekeeper Public: the fork's own notes. Grudgekeeper's (1.12.0 to 1.14.0) spoke of the guild, and are in its
+-- Wanted PvP: the fork's own notes. Grudgekeeper's (1.12.0 to 1.14.0) spoke of the guild, and are in its
 -- CHANGELOG.md.
 local PATCH_NOTES = {
     ["1.0.0"] = { "28 November 2026", {
-        { "Grudgekeeper Public", {
+        { "Wanted PvP", {
             { "Public, not guild", "Everything is shared on a hidden public channel with every player on your side who runs the addon." },
-            { "Its own addon", "It runs next to Grudgekeeper, with its own settings, commands (/pgrudge) and icon." },
+            { "Its own addon", "Its own settings, commands (/wpvp) and icon. Formerly Grudgekeeper Public." },
             { "Public channel", "A settings page to turn the channel on or off, and see who was heard lately." },
-            { "Ignore", "/pgrudge ignore <name> drops a player and what they shared." },
+            { "Ignore", "/wpvp ignore <name> drops a player and what they shared." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Public channel") end } },
     ["1.1.0"] = { "30 November 2026", {
@@ -406,8 +411,22 @@ local PATCH_NOTES = {
             { "No more guildies", "Bounties, kill orders, letters and cards speak of players and the community, not of a guild." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
+    ["2.0.0"] = { "1 December 2026", {
+        { "New name", {
+            { "Wanted PvP", "Grudgekeeper Public is now Wanted PvP. Your data came with it. Type /wpvp to open it." },
+        } },
+        { "Fair play", {
+            { "One kill order per player", "More gold goes into the pot of the order already out." },
+            { "A day of rest", "A player whose kill order was fulfilled can't get a new one for a day." },
+            { "No ganking low levels", "No kill order on a player more than 10 levels below you. Above you, always." },
+            { "Three a day", "Three new kill orders a day by hand, five open at once. Automatic ones last one day." },
+            { "Hide", "Right-click a player to hide every kill order on them, for you alone." },
+            { "Paying", "A bounty's card shows how its poster has paid bounties lately." },
+            { "Shame and Kudos", "Your notes are yours alone unless you share them, under Settings, Sharing." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Sharing") end } },
 }
-local PATCH_LATEST = "1.1.0"
+local PATCH_LATEST = "2.0.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -418,7 +437,7 @@ local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 +
     math.floor(c[3] * 255 + 0.5)) end
 
 local function BuildNotes()
-    local f = GK.MakeFrameSheet("GrudgekeeperPublicPatchNotes", NOTES_W, NOTES_H, "Grudgekeeper Public")
+    local f = GK.MakeFrameSheet("WantedPvPPatchNotes", NOTES_W, NOTES_H, "Wanted PvP")
     f.head = f:CreateFontString(nil, "ARTWORK")
     f.head:SetPoint("TOPLEFT", 26, -34)
     f.sub = f:CreateFontString(nil, "ARTWORK")
@@ -548,7 +567,7 @@ local function Order(L)
 end
 
 
--- The Grudgekeeper's last word, picked by the letter's number so a letter always says the same thing.
+-- The Sheriff's last word, picked by the letter's number so a letter always says the same thing.
 local CLOSING = {
     kill = { "That's how a grudge is kept.", "They'll remember your name.", "Keep them coming." },
     slain = { "Some debts are paid in blood.", "I've written it down. I always do.", "Rise, and remember." },
@@ -556,7 +575,7 @@ local CLOSING = {
     expired = { "Grudges keep. Orders don't.", "Post it again, if the grudge still burns." },
 }
 
--- The small letters are the Grudgekeeper talking to you - the old keeper of the guild's book of grudges,
+-- The small letters are the Sheriff talking to you - the old keeper of the guild's book of grudges,
 -- who signs every one - not a receipt: "mer roleplay" and "det skal liksom være en som prater til deg"
 -- (the owner, 2026-11-10). Slogans set apart from the news ("You have the scent now") read like nobody
 -- talks: he says what happened, what it means, and adds a word of his own. A new title is greeted by name,
@@ -585,7 +604,7 @@ local function ScrollContent(L)
     -- The way to the ledger and the way out are the bar under the scroll (BuildScroll), for every scroll;
     -- the buttons here are only what this one asks of you.
     if L.kind == "order" then
-        -- An order that posted itself carries the Grudgekeeper's reason, not the poster's words.
+        -- An order that posted itself carries the Sheriff's reason, not the poster's words.
         if L.note then body[#body + 1] = L.auto and L.note or ('"' .. L.note .. '"') end
         -- the lines that give way when the sheet has no room for all, the least needed first (FitBody): the
         -- scroll ran on under its button, its seal and its bottom roll (the store pictures, 2026-11-10)
@@ -793,7 +812,7 @@ local function NoteContent(L)
 end
 
 --- What a letter says, apart from how it is drawn (FillLetter draws from it):
---- { note (the Grudgekeeper's, else an order's page), title, name, info, lines, foot, seal, stamp, blood,
+--- { note (the Sheriff's, else an order's page), title, name, info, lines, foot, seal, stamp, blood,
 --- buttons = { { text, fn } }, bounty = { copper, from }, c, rf, sx, key, sample, give }. name, info, foot,
 --- stamp and bounty are an order's only. give lists lines of the body in the order they give way when the
 --- page has no room for all (FitBody). buttons are only what the letter asks of you: the way to the order in
@@ -1079,7 +1098,7 @@ local function SheetCoords(rf, sx)
 end
 
 --- Dress a portrait texture for a player: their race's face when we know race and sex, else their
---- class crest, else the Grudgekeeper's red seal. info = { rf (race file token), sx (2 male, 3
+--- class crest, else the Sheriff's red seal. info = { rf (race file token), sx (2 male, 3
 --- female), c (class) }. Returns "race", "class" or "seal", so the caller knows whether the class
 --- still needs showing (as a badge) beside a face. With "Old race portraits" on, a race the old sheet
 --- has gets its face from there.
@@ -1187,7 +1206,7 @@ local sheets = {}
 --- sheet with f.ownDrag set (the Death Note's share sheet: "movable separate from the rest of the window", the
 --- user, 2026-11-27).
 local function Dragged(f)
-    local win = f.onLedger and not f.ownDrag and _G.GrudgekeeperPublicFrame
+    local win = f.onLedger and not f.ownDrag and _G.WantedPvPFrame
     if win and win:IsShown() then return win end
     return f
 end
@@ -1463,7 +1482,7 @@ end
 --- (2026-11-06). Without the ledger, high in the middle. Anchored by its top either way, so a sheet that
 --- grows grows downward.
 function GK.PlaceSheet(f)
-    local win = _G.GrudgekeeperPublicFrame
+    local win = _G.WantedPvPFrame
     f:ClearAllPoints()
     f.onLedger = (win and win:IsShown()) and true or nil
     if f.onLedger then
@@ -1473,7 +1492,7 @@ function GK.PlaceSheet(f)
     end
 end
 
---- The Grudgekeeper himself, cut round, with the class of whoever the letter is about as a small badge on his
+--- The Sheriff himself, cut round, with the class of whoever the letter is about as a small badge on his
 --- shoulder: f.disc, f.portrait, f.badge, f.badgeRing. size: the disc's side; x, y: its top left.
 local function KeeperPortrait(f, size, x, y)
     local k = size / 112                             -- drawn for 112 (the note's), the rest in proportion
@@ -1552,7 +1571,7 @@ end
 
 local function BuildLetter()
     local L = LAYOUT
-    local f = LetterSheet("GrudgekeeperPublicLetter", L)
+    local f = LetterSheet("WantedPvPLetter", L)
     f.layout = L
     -- where the writing starts: the title beside the face, to the right margin (an order's short of its level);
     -- the words under both
@@ -1741,7 +1760,7 @@ local function FillLetter(L)
         f.title:SetPoint("TOPLEFT", f, "TOPLEFT", headX, -(lay.faceY + math.floor((lay.face - h) / 2 + 0.5)))
     end
 
-    -- the head: whom an order is about, and its bounty; on a note, the Grudgekeeper with their class on his
+    -- the head: whom an order is about, and its bounty; on a note, the Sheriff with their class on his
     -- shoulder
     f.name:SetShown(order)
     -- the level, on the right of an order's head; none when we never saw it
@@ -1827,7 +1846,7 @@ local function FillLetter(L)
         f.seal:SetSize(38 * k, 38 * k)
     else
         Ink(f.sign, INK, TITLE_FONT, 14)
-        f.sign:SetText("- the Grudgekeeper")
+        f.sign:SetText("- the Sheriff")
         f.seal:SetSize(44 * k, 44 * k)
     end
     f.seal:SetTexture(MEDIA .. d.seal)
@@ -1944,7 +1963,7 @@ function GK.StartLetters(fresh)
     LIB.On("PLAYER_ENTERING_WORLD", PlaceChanged)
     LIB.On("ZONE_CHANGED_NEW_AREA", PlaceChanged)
     -- An open letter follows changes to its order (taken, paid, closed), and its pile a letter landing.
-    LIB.Listen("GKPUBLIC_CHANGED", function()
+    LIB.Listen("WANTEDPVP_CHANGED", function()
         local L = index and GK.char.letters[index]
         if not (L and win and win:IsShown()) then return end
         if win.dragging then win.stale = true return end   -- when it is let go (BuildLetter)

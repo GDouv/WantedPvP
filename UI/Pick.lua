@@ -1,5 +1,5 @@
 -- Grudgekeeper - the who-picker: who a page's own action is for. The ledger's "Post a kill order",
--- "Add someone" in the Death Note, "Put someone on Shame" and "Give someone kudos" open it, and so does /pgrudge post with
+-- "Add someone" in the Death Note, "Put someone on Shame" and "Give someone kudos" open it, and so does /wpvp post with
 -- no enemy targeted (it used to do nothing but print a line: "trykke post a kill order gjør ingenting
 -- fordi man må ha et target", the owner, 2026-11-06).
 -- A small window with a name box and the people you most likely mean: your target, then for Shame and
@@ -298,7 +298,7 @@ local function RowMark(b, t)
         icon, words = "eye", ""
     end
     b.mark:SetShown(icon ~= nil)
-    if icon then b.mark:SetTexture("Interface\\AddOns\\GrudgekeeperPublic\\Media\\" .. icon) end
+    if icon then b.mark:SetTexture("Interface\\AddOns\\WantedPvP\\Media\\" .. icon) end
     b.pot:SetText(words or "")
     local taken = icon and (22 + (words ~= "" and math.ceil(b.pot:GetStringWidth() or 0) + 10 or 0)) or 0
     b.name:SetWidth(W - 78 - taken)
@@ -337,7 +337,7 @@ Fill = function()
 end
 
 local function Build()
-    local f = GK.MakeFrameSheet("GrudgekeeperPublicPick", W, H, "")
+    local f = GK.MakeFrameSheet("WantedPvPPick", W, H, "")
     f.box = GK.FrameBox(f, W - 48, 40, HINT)
     f.box:SetPoint("TOPLEFT", 26, -38)
     f.box:HookScript("OnTextChanged", function()
@@ -484,7 +484,7 @@ do
     end
 
     local function BuildMini()
-        local f = GK.MakeFrameSheet("GrudgekeeperPublicDeathNote", MINI_W, MINI_H, "")
+        local f = GK.MakeFrameSheet("WantedPvPDeathNote", MINI_W, MINI_H, "")
         f.who = f:CreateFontString(nil, "ARTWORK")
         Ink(f.who, INK, 14)
         f.who:SetPoint("TOP", 0, -34)

@@ -8,7 +8,7 @@
 local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
-local TEMPLATE = "GrudgekeeperPublicMapPinTemplate"
+local TEMPLATE = "WantedPvPMapPinTemplate"
 local PIN_FOR = 15 * 60     -- a sighting older than this is no place to look any more
 local MAX_PINS = 30
 local SIZE, SIZE_HOVER = 20, 24
@@ -49,24 +49,24 @@ end
 -- The pin
 -- ---------------------------------------------------------------------------
 -- Blizzard's map mixins; without them (a client that lays the map out differently) no pins at all.
-GrudgekeeperPublicMapPinMixin = MapCanvasPinMixin and CreateFromMixins(MapCanvasPinMixin) or {}
+WantedPvPMapPinMixin = MapCanvasPinMixin and CreateFromMixins(MapCanvasPinMixin) or {}
 
 -- See the top of the file: Blizzard's own version calls a protected function in Forever.
-function GrudgekeeperPublicMapPinMixin:CheckMouseButtonPassthrough()
+function WantedPvPMapPinMixin:CheckMouseButtonPassthrough()
 end
 
-function GrudgekeeperPublicMapPinMixin:OnLoad()
+function WantedPvPMapPinMixin:OnLoad()
     pcall(self.UseFrameLevelType, self, "PIN_FRAME_LEVEL_GROUP_MEMBER")
     self.ignoreGlobalPinScale = true
     if self.SetScalingLimits then pcall(self.SetScalingLimits, self, 1, 1, 1) end
 end
 
-function GrudgekeeperPublicMapPinMixin:Setup(o)
+function WantedPvPMapPinMixin:Setup(o)
     self.order = o
     self:SetSize(SIZE, SIZE)
 end
 
-function GrudgekeeperPublicMapPinMixin:OnMouseEnter()
+function WantedPvPMapPinMixin:OnMouseEnter()
     local o = self.order
     if not o then return end
     self:SetSize(SIZE_HOVER, SIZE_HOVER)
@@ -85,7 +85,7 @@ function GrudgekeeperPublicMapPinMixin:OnMouseEnter()
     GameTooltip:Show()
 end
 
-function GrudgekeeperPublicMapPinMixin:OnMouseLeave()
+function WantedPvPMapPinMixin:OnMouseLeave()
     self:SetSize(SIZE, SIZE)
     GameTooltip:Hide()
 end
@@ -96,11 +96,11 @@ local function Poster(pin)
 end
 
 -- The map calls one of these depending on its pin code; both do the same.
-function GrudgekeeperPublicMapPinMixin:OnMouseClickAction(button)
+function WantedPvPMapPinMixin:OnMouseClickAction(button)
     if button == "LeftButton" then Poster(self) end
 end
 
-function GrudgekeeperPublicMapPinMixin:OnClick(button)
+function WantedPvPMapPinMixin:OnClick(button)
     if button == "LeftButton" then Poster(self) end
 end
 
@@ -171,5 +171,5 @@ function GK.StartMapPins()
         end)
     end
     -- Once per burst of changes (GK.Changed gathers them), and only for a map that is open.
-    LIB.Listen("GKPUBLIC_CHANGED", GK.RefreshMapPins)
+    LIB.Listen("WANTEDPVP_CHANGED", GK.RefreshMapPins)
 end

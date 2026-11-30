@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Wanted PvP |cff999999(old data)|r
+## Notes: Grudgekeeper Public is now Wanted PvP. This folder only holds your old saved data, so Wanted PvP can take it over at your next login. Once Wanted PvP has said so in chat, you can delete this folder.
+## Author: GDouv
+## Version: 2.0.0
+## X-Data-Only: 1
+## SavedVariables: GrudgekeeperPublicDB
+## SavedVariablesPerCharacter: GrudgekeeperPublicCharDB
+
+OldData.lua

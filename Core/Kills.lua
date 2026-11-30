@@ -9,7 +9,7 @@
 -- fixes, from dakristia's vBaustad/Grudgekeeper#2.
 -- An enemy player a stranger, a guard or a mob finished: no PARTY_KILL names a killer of ours, but
 -- UNIT_DIED (or PLAYER_TARGET_DIED, for our target) says they died, and the meter holds our own damage on
--- them whoever landed the blow - it holds you and your group only, never the stranger (/pgrudge debug
+-- them whoever landed the blow - it holds you and your group only, never the stranger (/wpvp debug
 -- meter, 2026-11-11). Any damage of ours makes it an assist too, its helper unknown ("jeg hjalp akkurat
 -- noen å drepe en horde men synes ikke i news? det var randoms", the owner, 2026-11-15).
 -- A death: the game's death recap names whoever landed the blow (the "You died" chat line carries its
@@ -214,7 +214,7 @@ local function Victim(target)
 end
 
 --- The names the meter may give our own rows: "First Surname" as it writes us ("Critical Mango",
---- /pgrudge debug meter, 2026-11-11), and the first name alone. UnitName gives the two apart on Forever
+--- /wpvp debug meter, 2026-11-11), and the first name alone. UnitName gives the two apart on Forever
 --- (DECISIONS.md, 2026-09-26): matching on its first value alone, as the PR did, never found us. And our
 --- pet's name, for a row the meter marks as a pet's. nil when we can't tell who we are.
 local function OurNames()
@@ -477,7 +477,7 @@ local function MeterRows()
     return rows
 end
 
---- /pgrudge debug meter: what the game's damage meter holds of the damage enemies took in the last fight,
+--- /wpvp debug meter: what the game's damage meter holds of the damage enemies took in the last fight,
 --- and from whom. A probe, to learn whether a kill a mob or another player finished can go to whoever did
 --- the work ("hvis det er mob som dreper så må vi krediteres ... også hvis ... vi har fightet lenge mot han
 --- og noen andre sniper kill", the owner, 2026-11-09). The combat log is closed to addons; this meter is
