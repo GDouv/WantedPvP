@@ -772,7 +772,7 @@ GK.TooltipLine = function(key, guid)
     local line = tooltipLine(key, guid)
     local bits = key and NoteBits(key)
     if not bits then return line end
-    if not line then return "|cffc8281eGrudge|r  " .. bits end
+    if not line then return "|cffc8281ePublic Grudge|r  " .. bits end
     return line .. "  -  " .. bits
 end
 

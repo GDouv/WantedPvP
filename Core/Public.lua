@@ -439,6 +439,14 @@ end
 -- ---------------------------------------------------------------------------
 LIB.On("PLAYER_LOGIN", function()
     AddFilters()
+    -- Both addons count the same kills, each on its own, and each adds its line to an enemy's tooltip: say so once
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Grudgekeeper")
+    if loaded then
+        C_Timer.After(12, function()
+            print(GK.TAG .. ": Grudgekeeper is enabled too. Both count your kills and add a line to enemy tooltips "
+                .. "(\"Grudge\" is Grudgekeeper's, \"Public Grudge\" is ours). Disable one in the AddOn list if you only want one.")
+        end)
+    end
     local inner = SlashCmdList.GRUDGEKEEPERPUB
     SlashCmdList.GRUDGEKEEPERPUB = function(msg)
         if not (GK.db and OnSlash(msg)) and inner then inner(msg) end

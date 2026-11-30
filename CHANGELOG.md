@@ -1,5 +1,10 @@
 # Changelog
 
+## Grudgekeeper Public 1.1.1
+
+- **An enemy's card counts the community, and you.** Its tiles said "1 kill on <your guild>". They say "on us" now, the count of every player of Grudgekeeper Public, and how much of it was on you or by you: "5 kills on us, 2 on you", "1 death by us, 1 by you".
+- **Our tooltip line says Public Grudge**, so it is never taken for Grudgekeeper's ("Grudge"). With both addons enabled, each counts the same kills on its own and adds its own line; a line in chat at login says so.
+
 ## Grudgekeeper Public 1.1.0
 
 - **Faction, on Grudges.** Our whole side against the other faction, all time: every kill and death of the players on the leaderboard, our top killer (the most kills on the leaderboard), theirs (the enemy who killed us most), the latest fights, and every enemy we fought with how often we killed them and they killed us.

@@ -2,7 +2,7 @@
 ## Title: Grudgekeeper Public
 ## Notes: Grudgekeeper for everyone, not only your guild: who you killed, who killed you and how often, a public leaderboard, and kill orders with a bounty, shared on a hidden public channel by every player who runs it. A fork of Grudgekeeper by vebjorn (MIT).
 ## Author: vebjorn (Grudgekeeper); public fork
-## Version: 1.1.0
+## Version: 1.1.1
 ## X-Based-On: Grudgekeeper 1.14.0
 ## IconTexture: Interface\AddOns\GrudgekeeperPublic\Media\icon
 ## SavedVariables: GrudgekeeperPublicDB

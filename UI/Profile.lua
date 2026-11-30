@@ -105,8 +105,7 @@ local function Counted(n, word) return n == 1 and word or (word .. "s") end
 --- client can't say.
 local function OurGuild()
     if GK.shotGuild then return GK.shotGuild end        -- the screenshot mode's made-up guild (Shots.lua)
-    local name = GetGuildInfo and GetGuildInfo("player")
-    if type(name) == "string" and name ~= "" and not GK.Secret(name) then return name end
+    -- Grudgekeeper Public: the counts are everyone's who runs the addon, not the player's guild's
     return "us"
 end
 
@@ -270,9 +269,13 @@ function GK.PosterCard(t, inLedger)
     -- (the owner, 2026-11-06). The guild on a line of its own, so a long name is cut, never the time.
     rich.sub = nemesis and "Your nemesis" or nil
     local guild = OurGuild()
-    local kills = { tostring(killedUs), Counted(killedUs, "Kill"), "on " .. guild }
+    -- Grudgekeeper Public: and how much of it was on you, or by you ("on us, 2 on you")
+    local onYou, byYou = f and f.d or 0, f and f.k or 0
+    local kills = { tostring(killedUs), Counted(killedUs, "Kill"),
+        "on " .. guild .. (onYou > 0 and (", %d on you"):format(onYou) or "") }
     if killedUs > 0 and w.last then kills[4] = SinceAgo(w.last) end
-    local deaths = { tostring(weKilled), Counted(weKilled, "Death"), "by " .. guild }
+    local deaths = { tostring(weKilled), Counted(weKilled, "Death"),
+        "by " .. guild .. (byYou > 0 and (", %d by you"):format(byYou) or "") }
     if weKilled > 0 and e.last then deaths[4] = SinceAgo(e.last) end
     local spotted = LastSeen(key, o, live)
     local seenTile = spotted and { Since(spotted.t), "Last seen", spotted.z or "" } or { "-", "Last seen", "not lately" }

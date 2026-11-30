@@ -34,7 +34,8 @@ function GK.TooltipLine(key, guid)
         parts[#parts + 1] = pot > 0 and ("kill order %s"):format(GK.MoneyText(pot)) or "kill order"
     end
     if #parts == 0 then return nil end
-    return "|cffc8281eGrudge|r  " .. table.concat(parts, "  -  ")
+    -- Grudgekeeper Public: its own word, so the line is never taken for Grudgekeeper's, which says "Grudge"
+    return "|cffc8281ePublic Grudge|r  " .. table.concat(parts, "  -  ")
 end
 
 -- A tooltip is drawn again and again while the mouse rests on someone: the line is worked out once
