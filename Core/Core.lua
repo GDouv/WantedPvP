@@ -1608,7 +1608,7 @@ local function TooltipLines(add)
     local rank, of = GK.MyRank()
     add(("%d points - %d kills, %d assists, %d deaths"):format(GK.char.points, GK.char.kills, GK.char.assists or 0,
         GK.char.deaths), 1, 1, 1)
-    if of > 1 then add(("#%d of %d in the guild"):format(rank, of), 1, 0.82, 0) end
+    if of > 1 then add(("#%d of %d on the leaderboard"):format(rank, of), 1, 0.82, 0) end
     local open = GK.OpenOrders and #GK.OpenOrders() or 0
     if open > 0 then add(("%d open kill order%s"):format(open, open == 1 and "" or "s"), 1, 0.5, 0.4) end
     add("Left-click: open Grudgekeeper", 0.8, 0.8, 0.8)
@@ -1726,7 +1726,7 @@ function GK.Debug()
     local s = GK.Store()
     local n = 0
     for _ in pairs(s.board) do n = n + 1 end
-    print(("  board: %d guildies; open orders: %d"):format(n, GK.OpenOrders and #GK.OpenOrders() or 0))
+    print(("  board: %d players; open orders: %d"):format(n, GK.OpenOrders and #GK.OpenOrders() or 0))
 end
 
 -- ---------------------------------------------------------------------------

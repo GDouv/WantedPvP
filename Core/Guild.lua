@@ -1382,6 +1382,89 @@ function GK.GuildTopKillers(rows)
     return ours, theirs
 end
 
+-- ---------------------------------------------------------------------------
+-- Grudgekeeper Public: our whole side against the other faction (Grudges, Faction)
+-- ---------------------------------------------------------------------------
+--- The score of our side against theirs: every kill and death of the players on the leaderboard, all time, with our
+--- own record (our row is left out of the board's count, our character's numbers stand for it), and a row for each
+--- enemy fought either way, as GK.GuildScore gives them: { key, c, r, l, last, k, d, own }, the most fought first.
+--- The banner's numbers come from the leaderboard because the enemies' rows are capped (MAX_SLAIN, MAX_WANTED):
+--- they are the latest enemies, not all of them.
+function GK.FactionScore()
+    local s, rows, byKey, me = GK.Store(), {}, {}, LIB.Me()
+    local function Row(key, e)
+        local r = byKey[key]
+        if not r then
+            r = { key = key, k = 0, d = 0, last = 0 }
+            byKey[key] = r
+            rows[#rows + 1] = r
+        end
+        r.c, r.r, r.l = r.c or e.c, r.r or e.r, r.l or e.l
+        r.last = math.max(r.last, e.last or 0)
+        return r
+    end
+    for key, e in pairs(s.slain) do
+        local r = Row(key, e)
+        for who, n in pairs(e.by or {}) do
+            r.k = r.k + (tonumber(n) or 0)
+            if me and who == me then r.own = true end
+        end
+    end
+    for key, w in pairs(s.wanted) do
+        local r = Row(key, w)
+        for who, n in pairs(w.victims or {}) do
+            r.d = r.d + (tonumber(n) or 0)
+            if me and who == me then r.own = true end
+        end
+    end
+    for i = #rows, 1, -1 do
+        if rows[i].k + rows[i].d == 0 then table.remove(rows, i) end
+    end
+    table.sort(rows, function(a, b)
+        if a.k + a.d ~= b.k + b.d then return a.k + a.d > b.k + b.d end
+        return a.key < b.key
+    end)
+    local us, them = 0, 0
+    for who, r in pairs(s.board) do
+        if not LIB.IsMyStoredName(who) then
+            us, them = us + (tonumber(r.k) or 0), them + (tonumber(r.d) or 0)
+        end
+    end
+    if GK.char then us, them = us + (GK.char.kills or 0), them + (GK.char.deaths or 0) end
+    return us, them, rows
+end
+
+--- The top killer of each side: ours the player with the most kills on the leaderboard (us too), theirs the enemy
+--- who killed us most. { key, n, c } each, nil for a side with no kill; a tie goes A to Z.
+function GK.FactionTopKillers(rows)
+    local ours, theirs
+    local function Ours(who, n, c)
+        n = tonumber(n) or 0
+        if n > 0 and (not ours or n > ours.n or (n == ours.n and who < ours.key)) then ours = { key = who, n = n, c = c } end
+    end
+    for who, r in pairs(GK.Store().board) do
+        if not LIB.IsMyStoredName(who) then Ours(who, r.k, r.c) end
+    end
+    local me = LIB.Me()
+    if me and GK.char then Ours(me, GK.char.kills) end
+    for _, r in ipairs(rows or {}) do
+        if r.d > 0 and (not theirs or r.d > theirs.n or (r.d == theirs.n and r.key < theirs.key)) then
+            theirs = { key = r.key, n = r.d, c = r.c }
+        end
+    end
+    return ours, theirs
+end
+
+--- The latest fights of anyone on our side, the newest first, at most `most`: kills (K) and deaths (D) in the feed.
+function GK.LatestFactionFights(most)
+    local out = {}
+    for _, e in ipairs(GK.Store().feed) do
+        if #out >= most then break end
+        if type(e) == "table" and (e.kind == "K" or e.kind == "D") and e.who and e.n then out[#out + 1] = e end
+    end
+    return out
+end
+
 --- Our kill, to the guild. revenge: they had killed us since we last got them (Kills.lua), and deaths how
 --- often they have killed us: fields 14 and 15 since 2026-11-20, for a guildie's Revenge (GK_REVENGE). An
 --- older client sends neither, and then there is no Revenge to tell. Field 16 since 2026-11-22: their guild,

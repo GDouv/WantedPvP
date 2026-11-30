@@ -281,7 +281,8 @@ end
 -- of its own. Someone who skipped a release gets each letter they missed, oldest first: 1.5.0's came the
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0" }
+-- Grudgekeeper Public: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -340,6 +341,11 @@ local NEWS_WORDS = {
         "",
         "The patch notes say what is new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.14.0") end },
+    ["1.1.0"] = { "Us against them", {
+        "Grudges has a Faction page now: every kill and death of our side against theirs, our top killer and the enemy who has killed us most.",
+        "",
+        "The enemy guild you track is on Guild, beside it. The patch notes say the rest.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.1.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -379,48 +385,29 @@ end
 -- { version, date, { { heading, { { lead, text, more } ... } } ... }, button }: more is the line under a point, when
 -- it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med en 'open settings'
 -- knapp som kan sende de til settings", the owner, 2026-11-24).
+-- Grudgekeeper Public: the fork's own notes. Grudgekeeper's (1.12.0 to 1.14.0) spoke of the guild, and are in its
+-- CHANGELOG.md.
 local PATCH_NOTES = {
-    ["1.12.0"] = { "23 November 2026", {
+    ["1.0.0"] = { "28 November 2026", {
+        { "Grudgekeeper Public", {
+            { "Public, not guild", "Everything is shared on a hidden public channel with every player on your side who runs the addon." },
+            { "Its own addon", "It runs next to Grudgekeeper, with its own settings, commands (/pgrudge) and icon." },
+            { "Public channel", "A settings page to turn the channel on or off, and see who was heard lately." },
+            { "Ignore", "/pgrudge ignore <name> drops a player and what they shared." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Public channel") end } },
+    ["1.1.0"] = { "30 November 2026", {
         { "New", {
-            { "Death list", "Your own list of the enemies you want dead. Add them, and you are warned when they come near." },
-            { "Mode", "Normal, Streamer or Private, under Settings.",
-              "Streamer hides your guildies' notifications and never shares where you are." },
-            { "Versus", "A tab under Grudges for the enemy guild your officers track." },
-            { "Kudos medals", "On nameplates, one for each tag." },
+            { "Faction", "A view on Grudges: our side against the other faction, all time.",
+              "Every kill and death of the players on the leaderboard, our top killer, their top killer, and the latest fights." },
+            { "Guild", "The enemy guild you track has its own view on Grudges. It was called Versus." },
         } },
         { "Changed", {
-            { "Settings", "A full overhaul. It should make more sense now, and notifications and sounds are easier to turn on and off." },
-            { "Kill orders", "Posting one is a single window: find them, set the bounty, seal it. Orders with no gold are quieter." },
-            { "Grudges", "Replaces Most wanted. Marked is gone." },
-            { "Kill streaks", "Grey and farmed kills no longer count." },
-        } },
-    } },
-    -- the next version's, kept short (the owner, 2026-11-24); its number and date are the tag's to set
-    ["1.13.0"] = { "25 November 2026", {
-        { "New", {
-            { "Quick setup", "The settings open on two choices: what you see and what you share. Every row can still be changed." },
-            { "Catching up", "When you log in, the guildies online fill in the kills and deaths you missed, in the News and on Versus." },
-            { "Right-click menu", "Turn each of Grudgekeeper's lines on or off, under Settings." },
-            { "Death Note on every character", "Turn it on under Settings, Death Note, and your alts share the list." },
-            { "Targeted", "A warning when someone in your Death Note targets you, out of a fight. Off to begin with, under Warnings." },
-        } },
-        { "Changed", {
-            { "Death Note", "The Death list has a new name." },
-        } },
-    }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
-    ["1.14.0"] = { "27 November 2026", {
-        { "New", {
-            { "Grudges for every character", "The Killed me tab on Grudges can show all your characters' grudges added up, or one character at a time." },
-            { "One Death Note", "If you play more than one character on a side, the Death Note page offers to share one list between them." },
-            { "Search in settings", "Find any setting by typing in the search box at the top." },
-        } },
-        { "Changed", {
-            { "Guildie kill streaks", "A guildie's kill streak now plays the same fire effect as yours, and shows the count from 20 kills." },
-            { "Banished", "The YippYapp page that crept into your Options has been banished." },
+            { "No more guildies", "Bounties, kill orders, letters and cards speak of players and the community, not of a guild." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
-local PATCH_LATEST = "1.14.0"
+local PATCH_LATEST = "1.1.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -580,7 +567,7 @@ local TITLE_REMARKS = {
     Bloodhound = "Keep hunting.",
     Headhunter = "The others have started to notice you.",
     Slayer = "I hear the enemy whispers your name now.",
-    Executioner = "Not many in this guild have come this far.",
+    Executioner = "Not many of us have come this far.",
     Oathsworn = "You've sworn yourself to the grudge now. There's no taking it back.",
     Avenger = "Our dead rest easier with you out there.",
     Reckoner = "You settle the accounts faster than I can write them.",
@@ -636,8 +623,8 @@ local function ScrollContent(L)
         -- Nothing to take or accept: the order is the whole message - "hey, we put out an order, kill this
         -- one" (the owner, 2026-11-07). Any guildie's kill fulfils it.
         if o and o.state == "o" then
-            sight = pot > 0 and "Wanted for crimes against the guild. Whoever ends them collects."
-                or "Wanted for crimes against the guild."
+            sight = pot > 0 and "Wanted for crimes against us all. Whoever ends them collects."
+                or "Wanted for crimes against us all."
             body[#body + 1] = sight
         end
         if o and o.state == "o" and o.by ~= me then
@@ -755,7 +742,7 @@ local function NoteContent(L)
         -- from before then, with no title, says the kill and where you stand.
         -- "So, Gærd Balle is dead - in Hillsbrad Foothills, I hear." What he heard, and where
         p[1] = ("So, %s is dead%s."):format(show(L.n), L.z and (" - in " .. L.z .. ", I hear") or "")
-        local stand = (L.of or 0) > 1 and ("That makes you %s of %d in the guild, with %d points."):format(
+        local stand = (L.of or 0) > 1 and ("That makes you %s of %d on the leaderboard, with %d points."):format(
             Ordinal(L.rank or 0), L.of, L.total or 0) or ("You have %d points."):format(L.total or 0)
         if L.title then
             p[1] = p[1] .. (" From today I'm writing you down as %s."):format(L.title)
@@ -781,7 +768,7 @@ local function NoteContent(L)
             -- Short, and no closing line after it: this is the longest of the small letters, and at eight
             -- lines its last one met the seal and signature (the preview of 2026-11-04).
             -- The button is named as the ledger's tab it opens; it was "Hitlist", the tab's name long ago.
-            p[#p + 1] = "I've told the guild. There's a kill order out on them now, in your name."
+            p[#p + 1] = "I've told everyone. There's a kill order out on them now, in your name."
             closing = nil
             action = { "Kill orders", function() GK.OpenWindow(1) end }
         elseif GK.OrderOn(L.n, L.guid) then
@@ -1790,7 +1777,7 @@ local function FillLetter(L)
         Ink(f.goldCap, gold and INK or BLOOD, TEXT_FONT, lay.bounty)
         f.goldCap:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -lay.bountyGap)
         f.goldCap:SetText(gold and (GK.Coins(b.copper) .. " bounty" .. ((b.from or 0) > 1
-            and (" - from %d guildies"):format(b.from) or "")) or "No bounty - for the guild's honour")
+            and (" - from %d players"):format(b.from) or "")) or "No bounty - for honour alone")
     end
 
     -- the words, under the head, as many as the room above the buttons and the seal holds
@@ -1916,7 +1903,7 @@ end
 function GK.OpenLetters()
     local list = GK.char.letters
     if #list == 0 then
-        print(GK.TAG .. ": no letters. Kill orders from your guild, your new titles and a death that posted a "
+        print(GK.TAG .. ": no letters. Kill orders from the community, your new titles and a death that posted a "
             .. "kill order arrive here.")
         return
     end

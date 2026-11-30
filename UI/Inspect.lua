@@ -63,7 +63,7 @@ function GK.InspectCard(unit)
         class = Plain(class)
         d = { key = key, unit = unit, c = class, title = GK.Show(key), name = "No score yet",
             info = GK.Describe(Plain(UnitLevel(unit)), class), buttons = {},
-            lines = { "The Grudgekeeper has heard nothing from them. A guildie's score reaches you from their "
+            lines = { "The Grudgekeeper has heard nothing from them. A player's score reaches you from their "
                 .. "own Grudgekeeper - if they have one." } }
     elseif GK.AskProfile then
         -- someone on your side outside the guild (2026-11-20): inspecting them asks them for their score, and

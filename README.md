@@ -7,6 +7,7 @@
 ## What is different from Grudgekeeper
 
 - **Shared on a hidden public channel instead of the guild channel.** The addon joins it by itself a few seconds after login, and it never shows in your chat windows. The leaderboard, kill orders, bounties, Shame/Kudos notes and "Killed us" are the community's: every player on your side running Grudgekeeper Public.
+- **Faction view on Grudges:** our whole side against the other faction, all time, with the top killer of each side. The enemy guild you track is on its own Guild view.
 - **Runs next to Grudgekeeper.** It has its own saved variables, commands (`/pgrudge`) and message prefixes.
 - **The watched enemy guild is your own choice.** Nobody is an officer of a public channel.
 - **Automatic kill orders** need 5 victims in 2 hours (3 in the original), as "us" is a whole server.

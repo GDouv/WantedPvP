@@ -36,6 +36,7 @@ sont tous différents (mais les deux comptent les mêmes kills chacun de leur c�
 |---|---|---|
 | Partage | canal addon de guilde | canal caché `GrudgekeeperPub`, rejoint automatiquement ~15 s après la connexion, masqué de toutes les fenêtres de chat |
 | Classement, kill orders, primes, notes, Shame/Kudos, « Killed us » | ta guilde | tous les joueurs qui ont l'addon |
+| Onglet Grudges |  Killed me, Killed us, Versus | Killed me, Killed us, **Faction** (notre faction contre l'autre : totaux, meilleur tueur de chaque camp, derniers combats), **Guild** (la guilde ennemie suivie, ex-Versus) |
 | Guilde ennemie surveillée | choisie par les officiers, partagée | choix personnel, jamais envoyé ni accepté depuis le canal (personne n'est officier d'un canal public) |
 | Kill order automatique « rampage » | 3 d'entre nous tués en 2 h | 5 d'entre nous (le « nous » est bien plus grand) |
 | Commandes | `/grudge`, `/grudgekeeper`, `/gg` | `/pgrudge`, `/grudgepublic` |

@@ -26,7 +26,7 @@ function GK.TooltipLine(key, guid)
             total = total + n
             if who ~= LIB.Me() then others = others + n end
         end
-        if others > 0 then parts[#parts + 1] = ("killed the guild %d"):format(total) end
+        if others > 0 then parts[#parts + 1] = ("killed us %d"):format(total) end
     end
     local o = GK.OrderOn(key, guid)
     if o then

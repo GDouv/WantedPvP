@@ -1,5 +1,12 @@
 # Changelog
 
+## Grudgekeeper Public 1.1.0
+
+- **Faction, on Grudges.** Our whole side against the other faction, all time: every kill and death of the players on the leaderboard, our top killer (the most kills on the leaderboard), theirs (the enemy who killed us most), the latest fights, and every enemy we fought with how often we killed them and they killed us.
+- **Guild, on Grudges.** The enemy guild you track has its own view. It was called Versus.
+- **No more guildies.** Kill order bounties ("from 3 players"), the kill order card ("Wanted dead"), letters, the leaderboard place ("#4 of 20 on the leaderboard"), the News and the empty pages speak of players and the community, not of a guild.
+- **Patch notes of its own.** /pgrudge news shows Grudgekeeper Public's, and a letter tells what is new.
+
 ## Grudgekeeper Public 1.0.5
 
 - **An icon of its own.** A red wax seal with two crossed daggers and a ring of players, on the minimap button, in the AddOn list and the addon compartment, on the Inspect tab and the guild window's tab, so it is never taken for Grudgekeeper.

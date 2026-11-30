@@ -297,7 +297,7 @@ function GK.PosterCard(t, inLedger)
             by = (by == "you" and "your" or (by .. "'s")) .. " death"
             -- A to Z only: %u follows the locale, and under Latin-1 it takes the lead byte of a Cyrillic letter
             local why = o.note and (o.note:gsub("^[A-Z]", string.lower)) or nil
-            lines[#lines + 1] = why and ("The guild wants them dead: %s"):format(why) or "The guild wants them dead."
+            lines[#lines + 1] = why and ("Wanted dead: %s"):format(why) or "Wanted dead."
         elseif o.note and o.note ~= "" then
             lines[#lines + 1] = ("Why: %s"):format(o.note)
         end
@@ -306,7 +306,7 @@ function GK.PosterCard(t, inLedger)
             d.big = pot >= 10000 and (math.floor(pot / 10000) .. "g") or GK.MoneyText(pot)
             d.caption = "bounty"
         else
-            lines[#lines + 1] = ("Posted by: %s - for the guild's honour%s."):format(by, tail)
+            lines[#lines + 1] = ("Posted by: %s - for honour alone%s."):format(by, tail)
         end
         -- The rich card: the bounty and how many put gold in it, then the order itself - who posted it and
         -- when, why, when it runs out. Nobody takes an order, so nobody is listed as hunting them: any
@@ -316,7 +316,7 @@ function GK.PosterCard(t, inLedger)
         -- "None" over BOUNTY for an order with no gold: it said "honour", a word the owner did not want for
         -- it (2026-11-14), and "No bounty" is wider than the tile, a quarter of the card
         rich.tiles[1] = { pot > 0 and GK.Coins(pot) or "None", "Bounty",
-            givers > 0 and ("from %d guildie%s"):format(givers, givers == 1 and "" or "s") or "no gold on it" }
+            givers > 0 and ("from %d player%s"):format(givers, givers == 1 and "" or "s") or "no gold on it" }
         local order = { { "Posted by", ("%s, %s"):format(Upper(by), GK.Ago(o.t)) } }
         -- they have levelled since: what the order said when posted, where we knew it (GK.OrderLevel)
         if o.was and o.l and o.l > o.was then
@@ -376,7 +376,7 @@ function GK.PosterCard(t, inLedger)
         d.title, d.seal = "A GRUDGE", "seal_black"
     else
         d.title = "NO RECORD"
-        lines[#lines + 1] = "Nobody in the guild has killed them or died to them - not that the Grudgekeeper heard of."
+        lines[#lines + 1] = "Nobody has killed them or died to them - not that the Grudgekeeper heard of."
         history[1] = { nil, lines[#lines] }
     end
     rich.kicker, rich.seal = d.title, d.seal

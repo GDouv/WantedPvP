@@ -351,7 +351,7 @@ function GK.TrackSaying(t)
     if why == "full" then
         print(("%s: your Death Note is full at %d - remove one of them first."):format(GK.TAG, MAX_TRACKED))
     elseif why == "guildie" then
-        print(GK.TAG .. ": that's a guildie. The Death Note is for enemies.")
+        print(GK.TAG .. ": that's someone of your guild. The Death Note is for enemies.")
     end
     return ok
 end

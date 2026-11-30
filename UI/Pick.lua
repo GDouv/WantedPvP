@@ -234,7 +234,7 @@ function GK.PickRows(kind, text)
         more[#more + 1] = { t = t, why = why }
     end
     for key, p in pairs(GK.Store().people or {}) do
-        Known(key, { key = key, c = p.c, r = p.r, rf = p.rf, sx = p.sx, l = p.l }, "in the guild's notes")
+        Known(key, { key = key, c = p.c, r = p.r, rf = p.rf, sx = p.sx, l = p.l }, "in the community's notes")
     end
     for key, f in pairs(GK.char.foes) do Known(key, { key = key, c = f.c, r = f.r, l = f.l }, "in your grudges") end
     table.sort(more, function(a, b) return a.t.key < b.t.key end)
@@ -279,7 +279,7 @@ local function Pick(r)
     if r.t.guild then
         -- on Grudges' Versus, where it shows
         if GK.WatchGuild(r.t.guild, true) then GK.OpenLedgerView("Grudges", "guild")
-        else print(GK.TAG .. ": only an officer or the guild master can track a guild.") end
+        else print(GK.TAG .. ": you cannot track a guild right now.") end
     else
         GK.OpenNoteSheet(r.t, KINDS[kind].list)
     end
