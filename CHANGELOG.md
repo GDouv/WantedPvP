@@ -1,5 +1,11 @@
 # Changelog
 
+## Wanted PvP 2.0.1
+
+- **Bounty details.** A kill order's card with gold on it has Details on its heading. It opens a window of everyone who put gold in, the poster and each backer: how much, whether they paid their part on this order, and how they pay bounties in general ("pays 4 of 5"). Click one of them for every bounty of theirs the Sheriff kept: on whom, how much, when, paid or not. Both windows close with the ledger or the profile they were opened from, and with Escape.
+- **The pot shows how each giver pays** on an open order ("pays 1/2").
+- **A backer's payments count too.** How a player pays covers what they put on others' orders, not only their own; a payment still within three days is not counted against them.
+
 ## Wanted PvP 2.0.0 (formerly Grudgekeeper Public)
 
 - **New name: Wanted PvP.** Grudgekeeper's author asked for a name without "Grudgekeeper", and Wanted is a word every player knows. New folder (WantedPvP), commands (/wpvp, /wantedpvp), saved variables, channel and message prefixes.

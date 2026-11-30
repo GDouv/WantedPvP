@@ -168,6 +168,11 @@ function GK.PotRows(o)
     for i = 1, shown do
         local g = givers[i]
         local note = g.poster and "posted it" or nil
+        -- Public: on an open order, how each giver pays bounties in general (Bounty.lua has the details)
+        if not owed and GK.PayRecord then
+            local paid, all = GK.PayRecord(g.who)
+            if all > 0 then note = ("pays %d/%d"):format(paid, all) end
+        end
         if owed then
             -- each giver pays each hunter a part (GK.Part): paid, part of it, or none yet
             local due, paid = 0, 0
@@ -334,6 +339,13 @@ function GK.PosterCard(t, inLedger)
                 or "no record yet, on trust" }
         end
         rich.sections[1] = { head = "The order", kind = "facts", rows = order }
+        -- Public: who put gold in, and how each of them pays (Bounty.lua), beside the window the card is on
+        if pot > 0 and GK.ShowBountyDetails then
+            rich.sections[1].edit = { "Details", function()
+                local ledger, profile = _G.WantedPvPFrame, _G.WantedPvPProfile
+                GK.ShowBountyDetails(o, (ledger and ledger:IsShown() and ledger) or profile)
+            end }
+        end
         local potRows = GK.PotRows(o)
         if potRows then rich.sections[2] = { head = "The pot", kind = "facts", rows = potRows } end
         if o.by ~= me then

@@ -904,20 +904,43 @@ function GK.OrderBlocked(by, level, t, auto, at)
     return nil
 end
 
---- Public: how a poster has paid the bounties they owed, of what we kept (closed orders stay two to four weeks):
---- paid, and owed in all - a fulfilled order still unpaid counts after PAY_GRACE, the time it takes to mail it.
+--- Public: how a player has paid what they put on bounties, poster or backer, of what we kept (closed orders stay
+--- two to four weeks). On each fulfilled order they gave gold to, they owe each hunter but themselves a part
+--- (GK.Part); it counts as paid when every part is, and as unpaid once PAY_GRACE has gone by without it - the time
+--- it takes to mail it. Returns paid, owed (paid ones included), and every such order, the newest first:
+--- { o, amount, status = "paid" | "unpaid" | "due" (within the grace) | "theirs" (they got the target alone) }.
 local PAY_GRACE = 3 * GK.DAY
-function GK.PaidRecord(by)
-    local paid, owed, now = 0, 0, time()
+GK.PAY_GRACE = PAY_GRACE
+function GK.PayRecord(who)
+    local paid, owed, list, now = 0, 0, {}, time()
     for _, o in pairs(GK.Store().orders) do
-        if o.by == by and (o.reward or 0) > 0 then
-            if o.state == "p" then
-                paid, owed = paid + 1, owed + 1
-            elseif o.state == "d" and o.doneAt and now - o.doneAt > PAY_GRACE then
-                owed = owed + 1
+        local amount = o.doneBy and (o.state == "d" or o.state == "p") and Given(o, who) or 0
+        if amount > 0 then
+            local others = false
+            for _, h in ipairs(GK.Hunters(o)) do if h ~= who then others = true end end
+            local status
+            if not others then
+                status = "theirs"
+            elseif AllPaid(o, who) then
+                status, paid, owed = "paid", paid + 1, owed + 1
+            elseif now - (o.doneAt or now) > PAY_GRACE then
+                status, owed = "unpaid", owed + 1
+            else
+                status = "due"
             end
+            list[#list + 1] = { o = o, amount = amount, status = status }
         end
     end
+    table.sort(list, function(a, b)
+        if (a.o.doneAt or 0) ~= (b.o.doneAt or 0) then return (a.o.doneAt or 0) > (b.o.doneAt or 0) end
+        return a.o.key < b.o.key
+    end)
+    return paid, owed, list
+end
+
+--- Kept for callers of 2.0.0: the poster's record, as GK.PayRecord counts it.
+function GK.PaidRecord(by)
+    local paid, owed = GK.PayRecord(by)
     return paid, owed
 end
 

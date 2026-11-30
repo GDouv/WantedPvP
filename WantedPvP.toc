@@ -2,7 +2,7 @@
 ## Title: Wanted PvP
 ## Notes: World PvP for your whole side: who you killed, who killed you, a public leaderboard, and kill orders with bounties, shared with every player who runs it. Based on Grudgekeeper by vebjorn (MIT).
 ## Author: GDouv - based on Grudgekeeper by vebjorn
-## Version: 2.0.0
+## Version: 2.0.1
 ## X-Based-On: Grudgekeeper 1.14.0 by vebjorn (MIT), https://github.com/vBaustad/Grudgekeeper
 ## X-Website: https://github.com/GDouv/WantedPvP
 ## IconTexture: Interface\AddOns\WantedPvP\Media\icon
@@ -56,6 +56,7 @@ UI\Mail.lua
 UI\Social.lua
 UI\GuildTab.lua
 UI\Profile.lua
+UI\Bounty.lua
 UI\NotesUI.lua
 UI\Pick.lua
 UI\Inspect.lua

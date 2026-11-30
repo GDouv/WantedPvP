@@ -425,8 +425,15 @@ local PATCH_NOTES = {
             { "Shame and Kudos", "Your notes are yours alone unless you share them, under Settings, Sharing." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Sharing") end } },
+    ["2.0.1"] = { "1 December 2026", {
+        { "New", {
+            { "Bounty details", "Details on a bounty's card: who put gold in, and how each of them pays.",
+              "Click a player there for every bounty of theirs: on whom, how much, and paid or not." },
+            { "The pot", "On an open kill order, each giver's share says how they pay bounties." },
+        } },
+    } },
 }
-local PATCH_LATEST = "2.0.0"
+local PATCH_LATEST = "2.0.1"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
