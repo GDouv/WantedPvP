@@ -9,7 +9,9 @@ local ADDON, GK = ...
 local LIB = GK.Lib or LibStub("LibForever-1.0")
 
 local TEXT_FONT = GK.TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-local W, ROW_H, TOP = 460, 22, 92
+-- Four columns (2026-12-01: in three, "Hanns Bockwurst (poster)" and "order open - no record yet" were cut short)
+local W, ROW_H, TOP = 560, 22, 100
+local COLS = { 6, 186, 266, 396 }         -- who, gold, this order, all their bounties: from the row's left
 local DETAIL_ROWS, HISTORY_ROWS = 10, 14
 local GREEN = { 0.18, 0.5, 0.12 }
 
@@ -56,9 +58,10 @@ local function Text(parent, size, colour)
     return fs
 end
 
---- A window in the game's frame (GK.MakeFrameSheet), with a line under the title and room for rows.
+--- A window in the game's frame (GK.MakeFrameSheet), with a line under the title and room for rows. Its height
+--- follows the rows shown (Fit), so two givers don't stand in a window made for ten.
 local function MakeWindow(name, title, rows, clickable)
-    local f = GK.MakeFrameSheet(name, W, TOP + rows * ROW_H + 40, title)
+    local f = GK.MakeFrameSheet(name, W, TOP + rows * ROW_H + 44, title)
     f:SetFrameStrata("DIALOG")
     if f.SetClampedToScreen then f:SetClampedToScreen(true) end
     f.head = Text(f, 14, GK.INK)
@@ -67,16 +70,16 @@ local function MakeWindow(name, title, rows, clickable)
     f.sub = Text(f, 11, GK.FADED)
     f.sub:SetPoint("TOPLEFT", 26, -54)
     f.sub:SetWidth(W - 52)
-    -- the columns' headings, over the rows' own three places
+    f.sub:SetWordWrap(true)                 -- two lines where it needs them
+    if f.sub.SetMaxLines then f.sub:SetMaxLines(2) end
+    -- the columns' headings, over the rows' own places
     f.cols = {}
-    for i, x in ipairs({ 26, 160, 256 }) do
+    for i, x in ipairs(COLS) do
         f.cols[i] = Text(f, 10, GK.FADED)
-        f.cols[i]:SetPoint("TOPLEFT", x, -(TOP - 16))
+        f.cols[i]:SetPoint("TOPLEFT", 20 + x, -(TOP - 16))
     end
-    function f:Columns(a, b, c)
-        self.cols[1]:SetText(a)
-        self.cols[2]:SetText(b)
-        self.cols[3]:SetText(c)
+    function f:Columns(...)
+        for i, fs in ipairs(self.cols) do fs:SetText((select(i, ...)) or "") end
     end
     f.rows = {}
     for i = 1, rows do
@@ -86,23 +89,35 @@ local function MakeWindow(name, title, rows, clickable)
         if clickable then
             r.hl = r:CreateTexture(nil, "HIGHLIGHT")
             r.hl:SetAllPoints()
-            r.hl:SetColorTexture(1, 1, 1, 0.08)
+            r.hl:SetColorTexture(1, 1, 1, 0.1)
         end
-        r.a = Text(r, 12, GK.INK)
-        r.a:SetPoint("LEFT", 6, 0)
-        r.a:SetWidth(130)
-        r.b = Text(r, 12, GK.INK)
-        r.b:SetPoint("LEFT", 140, 0)
-        r.b:SetWidth(90)
-        r.c = Text(r, 11, GK.FADED)
-        r.c:SetPoint("LEFT", 236, 0)
-        r.c:SetWidth(W - 40 - 236 - 6)
+        r.cells = {}
+        for c, x in ipairs(COLS) do
+            local cell = Text(r, c <= 2 and 12 or 11, c <= 2 and GK.INK or GK.FADED)
+            cell:SetPoint("LEFT", x, 0)
+            cell:SetWidth((COLS[c + 1] or (W - 40)) - x - 6)
+            r.cells[c] = cell
+        end
+        r.a, r.b = r.cells[1], r.cells[2]
         f.rows[i] = r
     end
     f.more = Text(f, 11, GK.FADED)
-    f.more:SetPoint("TOPLEFT", 26, -(TOP + rows * ROW_H + 6))
     f.more:SetWidth(W - 52)
+    --- The window as tall as n rows (at least two), and the line under them.
+    function f:Fit(n)
+        n = math.max(2, math.min(n, #self.rows))
+        self:SetHeight(TOP + n * ROW_H + 44)
+        self.more:ClearAllPoints()
+        self.more:SetPoint("TOPLEFT", 26, -(TOP + n * ROW_H + 6))
+    end
     return f
+end
+
+--- A cell in a colour of its own: the skin's ink, faded or blood, or green for paid.
+local function Paint(cell, text, colour)
+    cell:SetText(text or "")
+    colour = colour or GK.FADED
+    cell:SetTextColor(colour[1], colour[2], colour[3])
 end
 
 --- Beside the window it was opened from: the ledger or the profile, else the screen's middle.
@@ -125,7 +140,8 @@ local function FillHistory()
     f.head:SetText(("Bounties of %s"):format(Who(who)))
     f.sub:SetText(owed > 0 and ("Paid %d of the %d bounties they owed, lately."):format(paid, owed)
         or "No bounty owed yet, as far as the Sheriff kept.")
-    f:Columns("ON WHOM", "GOLD", "PAID?")
+    f:Columns("ON WHOM", "GOLD", "PAID?", "WHEN")
+    f:Fit(#list)
     for i, r in ipairs(f.rows) do
         local e = list[i]
         r:SetShown(e ~= nil)
@@ -133,10 +149,8 @@ local function FillHistory()
             r.a:SetText(GK.Show(e.o.n))
             r.b:SetText(GK.Coins(e.amount))
             local st = STATUS[e.status] or { e.status }
-            local when = e.o.doneAt and GK.Ago(e.o.doneAt) or ""
-            r.c:SetText(("%s, %s"):format(st[1], when))
-            local colour = st[2] or (e.status == "unpaid" and GK.BLOOD or GK.FADED)
-            r.c:SetTextColor(colour[1], colour[2], colour[3])
+            Paint(r.cells[3], st[1], st[2] or (e.status == "unpaid" and GK.BLOOD or GK.FADED))
+            Paint(r.cells[4], e.o.doneAt and ("fulfilled " .. GK.Ago(e.o.doneAt)) or "", GK.FADED)
         end
     end
     f.more:SetText(#list > #f.rows and ("and %d older"):format(#list - #f.rows)
@@ -174,20 +188,27 @@ local function FillDetails()
     if not (f and o) then return end
     local total = GK.Pot(o)
     f.head:SetText(("Bounty on %s: %s"):format(GK.Show(o.n), GK.MoneyText(total)))
-    f.sub:SetText("A promise between players, paid by mail. Click a player for every bounty of theirs.")
-    f:Columns("WHO", "GOLD", "THIS ORDER  -  ALL THEIR BOUNTIES")
+    f.sub:SetText("A bounty is a promise between players, paid by mail when the order is fulfilled. "
+        .. "Click a player to see every bounty of theirs, paid or not.")
+    f:Columns("WHO", "GOLD", "THIS ORDER", "ALL THEIR BOUNTIES")
     local list = Givers(o)
+    f:Fit(#list)
     for i, r in ipairs(f.rows) do
         local g = list[i]
         r:SetShown(g ~= nil)
         if g then
             r.a:SetText(Who(g.who) .. (g.poster and " (poster)" or ""))
             r.b:SetText(GK.Coins(g.copper))
-            local here, hc = OnThisOrder(o, g.who)
-            local pays = PaysText(g.who)
-            r.c:SetText(("%s  -  %s"):format(here, pays))
-            r.c:SetTextColor(hc[1], hc[2], hc[3])
+            Paint(r.cells[3], OnThisOrder(o, g.who))
+            Paint(r.cells[4], PaysText(g.who))
             r:SetScript("OnClick", function() GK.ShowPayHistory(g.who, details) end)
+            r:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(Who(g.who))
+                GameTooltip:AddLine("Click for every bounty of theirs.", 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         end
     end
     f.more:SetText(#list > #f.rows and ("and %d more"):format(#list - #f.rows) or "")

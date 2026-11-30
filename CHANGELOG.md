@@ -1,5 +1,10 @@
 # Changelog
 
+## Wanted PvP 2.0.2
+
+- **Edit and Details are buttons.** On a card's section heading (Your note's Edit, The order's Details) they were a word in red, easy to miss; they are red buttons now, like the card's own at its foot.
+- **Bounty details reads in full.** Four columns (who, gold, this order, all their bounties) in place of three, so "Hanns Bockwurst (poster)" and "no record yet" are no longer cut short; the line under the title runs on two lines; the window is as tall as its rows. Its history window has the same columns, with when each order was fulfilled.
+
 ## Wanted PvP 2.0.1
 
 - **Bounty details.** A kill order's card with gold on it has Details on its heading. It opens a window of everyone who put gold in, the poster and each backer: how much, whether they paid their part on this order, and how they pay bounties in general ("pays 4 of 5"). Click one of them for every bounty of theirs the Sheriff kept: on whom, how much, when, paid or not. Both windows close with the ledger or the profile they were opened from, and with Escape.

@@ -2425,16 +2425,19 @@ local function FillRich(page, d, L)
         line:SetPoint("TOPLEFT", page, "TOPLEFT", after, -(y + 5))
         local ruleTo, link = w - pad, nil
         if sec.edit then
+            -- Wanted PvP: a red button like the card's own at its foot ("Edit", "Details"): a word in red on
+            -- the heading was easy to miss (2026-12-01)
             link = Take(page.richParts.links)
             link.run = sec.edit[2]
-            link.text:SetText(sec.edit[1])
-            local wide = math.ceil(TextWidth(link.text)) + 4
-            link:SetSize(wide, 16)
-            link:SetPoint("TOPRIGHT", page, "TOPLEFT", w - pad, -(y - 3))
+            link:SetText(sec.edit[1])
+            local words = link.GetTextWidth and link:GetTextWidth() or 40
+            local wide = math.max(72, math.ceil(tonumber(words) or 40) + 28)
+            link:SetSize(wide, 20)
+            link:SetPoint("TOPRIGHT", page, "TOPLEFT", w - pad, -(y - 6))
             ruleTo = ruleTo - wide - 6
         end
         line:SetSize(math.max(1, ruleTo - after), 1)
-        y = y + 17
+        y = y + (sec.edit and 22 or 17)
         if sec.kind == "highlights" then
             y, drawn = Highlights(page, sec.rows, pad, inner, y, limit)
         elseif sec.kind == "events" then
@@ -2597,14 +2600,12 @@ local function BuildDetail(page, L)
                 f.face.tex:SetPoint("CENTER")
                 return f
             end },
-            links = { n = 0, make = function()                   -- a word to click on a section's heading (sec.edit)
-                local b = CreateFrame("Button", nil, page)
-                b.text = b:CreateFontString(nil, "ARTWORK")
-                Ink(b.text, BLOOD, TEXT_FONT, 11)
-                b.text:SetPoint("RIGHT")
-                b:SetScript("OnClick", function(self) if self.run then self.run() end end)
-                b:SetScript("OnEnter", function(self) self.text:SetTextColor(INK[1], INK[2], INK[3]) end)
-                b:SetScript("OnLeave", function(self) self.text:SetTextColor(BLOOD[1], BLOOD[2], BLOOD[3]) end)
+            links = { n = 0, make = function()                   -- a button on a section's heading (sec.edit)
+                local b = GK.MakeButton(page, 72, 20)
+                b:SetScript("OnClick", function(self)
+                    if self.run then self.run() end
+                    if page.refill then page.refill() else Refresh() end
+                end)
                 return b
             end },
         }

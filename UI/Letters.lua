@@ -430,6 +430,7 @@ local PATCH_NOTES = {
             { "Bounty details", "Details on a bounty's card: who put gold in, and how each of them pays.",
               "Click a player there for every bounty of theirs: on whom, how much, and paid or not." },
             { "The pot", "On an open kill order, each giver's share says how they pay bounties." },
+            { "Buttons", "Details and Edit on a card are buttons, so you can't miss them." },
         } },
     } },
 }
