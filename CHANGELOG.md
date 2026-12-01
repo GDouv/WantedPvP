@@ -1,5 +1,14 @@
 # Changelog
 
+## Wanted PvP 2.1.0
+
+- **Bounties for several kills.** A kill order can be for up to as many kills as its target made on one single player (they killed Marie 3 times: a bounty for up to 3 kills), so a grudge is never bigger than theirs. Each killing blow counts one kill for whoever lands it, and the gold is shared by kills: 3 gold for 3 kills pays 2 gold to one who got 2 and 1 gold to one who got 1. The order is fulfilled at the last kill.
+  - A hunter's kills on one order count once each 10 minutes: no bounty pays for camping a corpse.
+  - An order that runs out with some of its kills got pays for those; the rest of the gold stays with whoever put it in.
+  - The kill orders list, the order's card ("1 of 3 got (Bob x1), each pays 1g", and why it may be for so many), Bounty details, the News ("2 of 3"), the letters and the owed mail all show it. A kill that doesn't fulfil it yet is a toast, "Bounty kill 2 of 3"; the last one is the splash.
+  - Every client drops an order for more kills than its reason says, or than the target did to that player as far as it knows. Automatic orders are for one kill.
+- **The settings menu fits.** With Splash and Public channel it ran under the version and onto Arrange on screen.
+
 ## Wanted PvP 2.0.3
 
 - **The splash keeps out of a fight.** In the middle of the screen, a big splash hid the players you were fighting. In a fight it now comes at half its size, at the top of the screen, with all its effects. Settings, Notifications, Splash has the choice: small at the top, a toast in its place, after the fight, or as usual.

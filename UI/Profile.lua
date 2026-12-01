@@ -332,6 +332,21 @@ function GK.PosterCard(t, inLedger)
         end
         if o.note and o.note ~= "" then order[#order + 1] = { "Why", o.note } end
         if o.exp then order[#order + 1] = { "Runs out", Until(o.exp) } end
+        -- Wanted PvP: a bounty for more than one kill: how many, who got which, and why it may be for so many
+        local need = GK.KillsFor(o)
+        if need > 1 then
+            local got, hits = GK.KillsGot(o)
+            local who = {}
+            for k, n in pairs(hits) do who[#who + 1] = ("%s x%d"):format(Who(k), n) end
+            table.sort(who)
+            order[#order + 1] = { "Kills", ("%d of %d got%s, each pays %s"):format(got, need,
+                #who > 0 and (" (" .. table.concat(who, ", ") .. ")") or "", GK.MoneyText(math.floor(pot / need))) }
+            local victim, n = (o.proof or ""):match("^(.-):(%d+)$")
+            if victim then
+                order[#order + 1] = { "Why so many", ("they killed %s %s times"):format(
+                    LIB.IsMyStoredName(victim) and "you" or GK.Show(victim), n) }
+            end
+        end
         -- Public: between strangers a bounty is a promise; the poster's record is what there is to go on
         if (o.reward or 0) > 0 and GK.PaidRecord then
             local paid, owed = GK.PaidRecord(o.by)
@@ -418,7 +433,7 @@ end
 
 -- What a guildie did, as the rich card's Lately says it; the right-hand column is what it was worth.
 local DID = { K = "Killed %s", H = "Helped kill %s", D = "Fell to %s", F = "Fulfilled the kill order on %s", C = "Put a price on %s",
-    T = "Added to the pot on %s" }
+    T = "Added to the pot on %s", FK = "Got a bounty kill on %s" }
 
 --- The last few things the news says a guildie did, newest first: { c, text, under, right }.
 local function Lately(key, me, most)

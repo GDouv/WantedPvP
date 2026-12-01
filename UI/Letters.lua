@@ -233,7 +233,10 @@ function GK.CompleteLetter(o)
     local ours = o.doneBy == me or GK.Helped(o)
     Add("complete", { n = o.n, c = o.c, r = o.r, l = o.l, by = o.by, reward = o.reward, o = o.key,
         doneBy = o.doneBy, z = o.doneZone, pot = (GK.Pot(o)), share = o.pot and o.pot[me] or nil,
-        helpers = o.helpers }, ours, ours)
+        helpers = o.helpers,
+        -- Wanted PvP: a bounty for several kills: how many, and who got which (GK.GotBy)
+        kk = GK.KillsFor(o) > 1 and GK.KillsFor(o) or nil, tally = GK.KillsFor(o) > 1 and GK.GotBy(o) or nil },
+        ours or (GK.KillsFor(o) > 1 and o.hits and (o.hits[me] or 0) > 0), ours)
 end
 
 -- A bounty paid to you has no letter since 2026-11-22: "bounty paid trengs vel ikke, de får jo mail?" (the owner) -
@@ -282,7 +285,7 @@ end
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
 -- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0" }
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -351,6 +354,11 @@ local NEWS_WORDS = {
         "",
         "Kill orders have rules now, so nobody is hunted without end, and your Shame and Kudos notes are yours alone unless you share them.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.0.0") end },
+    ["2.1.0"] = { "A price for every kill", {
+        "A bounty can be for several kills now, as many as they made on one of us. Each kill pays its part to whoever lands it.",
+        "",
+        "Three gold for three kills: two kills, two gold. The patch notes say the rest.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.1.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -440,8 +448,19 @@ local PATCH_NOTES = {
             { "Splash size", "Large, medium or small. Medium to begin with." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Splash") end } },
+    ["2.1.0"] = { "1 December 2026", {
+        { "New", {
+            { "Bounties for several kills", "Up to as many kills as the target made on one single player.",
+              "Each kill pays its part to whoever lands it: 3 gold for 3 kills, 2 kills, 2 gold." },
+            { "No camping", "One hunter's kills on one bounty count once each 10 minutes." },
+            { "Running out", "A bounty that runs out pays for the kills that were got." },
+        } },
+        { "Fixed", {
+            { "Settings menu", "It no longer runs under the version and onto Arrange on screen." },
+        } },
+    } },
 }
-local PATCH_LATEST = "2.0.3"
+local PATCH_LATEST = "2.1.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -703,7 +722,11 @@ local function ScrollContent(L)
             body[#body + 1] = ("%s in all, to come by mail."):format(GK.MoneyText(copper))
         end
     end
-    if L.doneBy == me and L.by == me then
+    if L.tally then
+        -- Wanted PvP: a bounty for several kills, fulfilled: each hunter with their kills, and your part of it
+        body[#body + 1] = ("Fulfilled in %d kills - %s%s."):format(L.kk or 0, L.tally, where)
+        if L.by ~= me then Coming(due or 0) end
+    elseif L.doneBy == me and L.by == me then
         -- your own order: nobody mails you your own reward, only its backers their shares
         if #others > 0 then
             body[#body + 1] = ("Your own order - %s got them%s."):format(YouAnd(others), where)
@@ -730,7 +753,7 @@ local function ScrollContent(L)
     if not L.sample and GK.CanTellOrder(o, L) then
         buttons[#buttons + 1] = { "Tell the guild", function() GK.TellOrder(o, L) end }
     end
-    if L.doneBy ~= me and not helped then
+    if L.doneBy ~= me and not helped and not L.tally then
         body[#body + 1] = (L.helpers and GK.WhoGotThem(L.doneBy, L.helpers) or doneBy)
             .. (L.by == me and " collected the bounty" or " got there first") .. where .. "."
     end
@@ -746,7 +769,7 @@ local function ScrollContent(L)
         body[#body + 1] = ("You owe %s - mail or trade it, and it is marked paid by itself."):format(#debts == 1
             and debts[1] or (table.concat(debts, ", ", 1, #debts - 1) .. " and " .. debts[#debts]))
         buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
-    elseif not o and L.doneBy ~= me and not helped and owe > 0 then
+    elseif not o and L.doneBy ~= me and not helped and owe > 0 and not L.tally then
         body[#body + 1] = " "
         body[#body + 1] = ("You owe them %s - mail or trade it to them, and it is marked paid by itself."):format(
             GK.MoneyText(owe))

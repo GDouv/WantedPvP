@@ -187,7 +187,9 @@ local function FillDetails()
     local f, o = details, shownOrder
     if not (f and o) then return end
     local total = GK.Pot(o)
-    f.head:SetText(("Bounty on %s: %s"):format(GK.Show(o.n), GK.MoneyText(total)))
+    local need = GK.KillsFor(o)
+    f.head:SetText(("Bounty on %s: %s"):format(GK.Show(o.n), GK.MoneyText(total))
+        .. (need > 1 and (" for %d kills, %d got"):format(need, (GK.KillsGot(o))) or ""))
     f.sub:SetText("A bounty is a promise between players, paid by mail when the order is fulfilled. "
         .. "Click a player to see every bounty of theirs, paid or not.")
     f:Columns("WHO", "GOLD", "THIS ORDER", "ALL THEIR BOUNTIES")

@@ -882,7 +882,26 @@ end)
 -- fight to end ("det må og være lettere å se når noen fyller en kill order", the owner, 2026-11-16). Before,
 -- yours was a splash unless a guildie's was off. class: the order's, so the poster has their crest when we
 -- never kept what they look like; zone: where it was got, for a guildie's only in my zone.
-LIB.Listen("GKP_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class, zone, concerns)
+LIB.Listen("GKP_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class, zone, concerns, need, got)
+    -- Wanted PvP: one kill of a bounty for several (need > 1): "Bounty kill 2 of 3", the kill's part in gold. The
+    -- last one fulfils it: the full splash, as a one-kill order's
+    need, got = tonumber(need) or 1, tonumber(got) or 1
+    if need > 1 and got < need then
+        local hunter = LIB.IsMyStoredName(who) and Coloured("you", GOLD) or GuildieName(who)
+        local line = ("Bounty kill %d of %d: %s, by %s%s"):format(got, need, EnemyName(Name(targetKey), class), hunter,
+            (tonumber(pot) or 0) > 0 and (" - " .. Coloured(GK.MoneyText(pot), GOLD)) or "")
+        mine = mine and true or false
+        local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_red", line = line, sound = "order",
+            targetKey = targetKey, targetClass = type(class) == "string" and class or nil, pot = tonumber(pot) or 0,
+            toastEffect = FirstFx(GK.TOASTFX, "order_fulfilled") })
+        -- a toast, not the big splash: the bounty isn't done yet
+        if item and Style(mine and "orderMine" or "orderDone", mine) then
+            item.style, item.mine = "toast", mine
+            if GK.probe then return GK.probe("toast", item.line) end      -- the test panel asking (Debug.lua)
+            Tell(item)
+        end
+        return
+    end
     local more = type(helpers) == "table" and #helpers or 0
     -- in colours: the target in their class's (red when unknown), you in gold or the guildie in theirs, the gold in gold
     local hunter = LIB.IsMyStoredName(who) and "you" or Name(who)

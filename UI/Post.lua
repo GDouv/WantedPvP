@@ -157,12 +157,12 @@ end
 -- ---------------------------------------------------------------------------
 --- Sealing the sheet (for any look): adds to the plan's pot, or posts the order. plan: the one the sheet
 --- was opened with (default: worked out now). False, and a line in chat, when the order couldn't be posted.
-function GK.PostSubmit(t, copper, note, plan)
+function GK.PostSubmit(t, copper, note, plan, kills)
     plan = plan or GK.PostPlan(t)
     if plan.pot then
         GK.Contribute(plan.pot, copper)
     else
-        local o, why = GK.PostOrder(t, copper, note)
+        local o, why = GK.PostOrder(t, copper, note, nil, kills)
         if not o then
             print(GK.TAG .. ": " .. (why or "the order couldn't be posted."))
             return false
@@ -248,7 +248,8 @@ local function Seal()
         local gold = tonumber(frame.gold:GetText()) or 0
         local silver = tonumber(frame.silver:GetText()) or 0
         local copper = gold * 10000 + silver * 100
-        if not GK.PostSubmit(target, copper, frame.note:GetText(), plan) then return end
+        local kills = frame.kills:IsShown() and tonumber(frame.kills:GetText()) or 1
+        if not GK.PostSubmit(target, copper, frame.note:GetText(), plan, kills) then return end
         frame.note:ClearFocus()
         Dress(target)
         Said("Sealed. Pick the next one, or Close.")
@@ -309,11 +310,33 @@ local function Build(parent)
     frame.level:SetPoint("TOP", frame.name, "BOTTOM", 0, -L.levelGap)
 
     frame.bounty = Heading(frame, L.head)
-    local x = (W - L.gold - L.gap - L.silver) / 2
+    -- Wanted PvP: the gold, the silver, and for how many kills (Guild.lua, GK.KillsFor), on one row
+    local KILLS_W, KILLS_GAP, KILLS_WORD = 34, 12, 34
+    local x = (W - L.gold - L.gap - L.silver - KILLS_GAP - KILLS_W - 4 - KILLS_WORD) / 2
     frame.gold = WriteBox(frame, L.gold, 4, nil, true, "Interface\\MoneyFrame\\UI-GoldIcon")
     frame.gold:SetPoint("TOPLEFT", x, -L.money)
     frame.silver = WriteBox(frame, L.silver, 2, nil, true, "Interface\\MoneyFrame\\UI-SilverIcon")
     frame.silver:SetPoint("TOPLEFT", x + L.gold + L.gap, -L.money)
+    frame.kills = WriteBox(frame, KILLS_W, 2, nil, true)
+    frame.kills:SetPoint("TOPLEFT", frame.silver, "TOPRIGHT", KILLS_GAP, 0)
+    frame.killsWord = frame:CreateFontString(nil, "ARTWORK")
+    Ink(frame.killsWord, FADED, TEXT_FONT, 11)
+    frame.killsWord:SetPoint("LEFT", frame.kills, "RIGHT", 4, 0)
+    frame.killsWord:SetText("kills")
+    if frame.kills.SetScript then
+        frame.kills:SetScript("OnEnter", function(self)
+            if not target then return end
+            local most, whom = GK.MaxKillsOn(target.key)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("For how many kills")
+            GameTooltip:AddLine(most > 1 and ("Up to %d: %s killed %s %d times."):format(most, GK.Show(target.key),
+                LIB.IsMyStoredName(whom or "") and "you" or GK.Show(whom), most)
+                or "One: they never killed anyone more than once, that we know of.", 1, 1, 1, true)
+            GameTooltip:AddLine("Each kill pays its part of the bounty to whoever lands it.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        frame.kills:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     frame.note = WriteBox(frame, W - 2 * L.whyIn, 80, "what did they do?")
     frame.note:SetPoint("TOPLEFT", L.whyIn, -L.why)
     frame.noteBox = frame.note
@@ -331,7 +354,8 @@ local function Build(parent)
     frame.seal:SetPoint("BOTTOMRIGHT", -16, 14)
     -- what gives way to your list of ten (ShowFull)
     frame.sheetParts = { top, foot, back, frame.face, frame.crest, frame.crestRing, frame.name, frame.level,
-        frame.bounty, frame.bounty.left, frame.bounty.right, frame.gold, frame.silver, frame.note, frame.small,
+        frame.bounty, frame.bounty.left, frame.bounty.right, frame.gold, frame.silver, frame.kills, frame.killsWord,
+        frame.note, frame.small,
         frame.seal }
     frame.full = CreateFrame("Frame", nil, frame)
     frame.full:SetAllPoints(frame)
@@ -401,6 +425,9 @@ function GK.PostPlan(t)
             .. "to whoever fulfils it."):format(GK.Show(pot.by), GK.MoneyText(total),
             backers > 0 and (" from %d backer%s and them"):format(backers, backers == 1 and "" or "s") or "")
         p.button = "Add it"
+        if GK.KillsFor(pot) > 1 then
+            p.small = p.small .. (" It is for %d kills, %d got."):format(GK.KillsFor(pot), (GK.KillsGot(pot)))
+        end
         p.amount = pot.pot and pot.pot[me] or 0
         if p.amount > 0 then
             -- a share is set, never added to (GK.Contribute): with one in already the sheet says so
@@ -414,6 +441,9 @@ function GK.PostPlan(t)
         -- one line on the poster where three sentences stood: nothing is taken now, and it runs a week
         -- Public: between strangers a bounty is a promise kept on trust (the poster's record is on the order's card)
         p.small = "You pay it by mail when it's fulfilled, on trust - runs 7 days"
+        -- Wanted PvP: how many kills it may be for (GK.MaxKillsOn)
+        local most = GK.MaxKillsOn and GK.MaxKillsOn(t.key) or 1
+        if most > 1 then p.small = p.small .. (". Up to %d kills, each paid to whoever lands it."):format(most) end
         p.button = mine and "Change it" or "Seal it"
         -- Public: the guards (Guild.lua, GK.OrderBlocked): said here, before anything is typed
         if not mine and GK.OrderBlocked then
@@ -455,6 +485,9 @@ Dress = function(t)
     frame.gold:SetShown(order)
     frame.silver:SetShown(order)
     frame.tnote:SetShown(not order)
+    frame.kills:ClearFocus()
+    frame.kills:SetShown(false)                     -- Wanted PvP: the kills box, shown for an order below
+    frame.killsWord:SetShown(false)
     if not order then
         frame.noteBox:Hide()
         local on = GK.IsTracked(t.key)
@@ -478,6 +511,11 @@ Dress = function(t)
     if frame.seal.SetEnabled then frame.seal:SetEnabled(not plan.blocked) end        -- Public: a guard says no
     frame.noteBox:SetShown(plan.asksWhy)
     local amount = plan.amount
+    -- Wanted PvP: how many kills, for a new order or your own while none of its kills is got
+    local canKills = not plan.pot and (not plan.mine or not (plan.mine.hits and next(plan.mine.hits)))
+    frame.kills:SetShown(canKills)
+    frame.killsWord:SetShown(canKills)
+    frame.kills:SetText(tostring(plan.mine and GK.KillsFor(plan.mine) or 1))
     frame.gold:SetText(amount >= 10000 and tostring(math.floor(amount / 10000)) or "")
     frame.silver:SetText(amount % 10000 >= 100 and tostring(math.floor(amount / 100) % 100) or "")
     frame.note:SetText(plan.note)

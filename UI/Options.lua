@@ -632,7 +632,10 @@ end
 -- The window
 -- ---------------------------------------------------------------------------
 -- The ledger open is 792 by 544; these are the mockup's own numbers (art/mockups/settings2), in points.
-local MENU_X, MENU_W, MENU_TOP, MENU_STEP = 16, 176, 44, 29
+-- Wanted PvP: a step of 25 (29 before): with Splash and Public channel the menu ran under the version and onto
+-- Arrange on screen (2026-12-01). Thirteen chapters and two groups now end about 430 down, over the version at 471.
+local MENU_X, MENU_W, MENU_TOP, MENU_STEP, MENU_ROW = 16, 176, 44, 25, 23
+local GROUP_GAP, GROUP_HEAD = 14, 18
 local SPLIT_X = 198
 local PAGE_X, PAGE_W, PAGE_Y = 208, 570, 94
 local TEXT_X = 10                         -- where a row's words begin
@@ -1090,15 +1093,15 @@ local function BuildMenu()
     local y, group = MENU_TOP, nil
     for i, ch in ipairs(chapters) do
         if ch.group ~= group then
-            if i > 1 then y = y + 20 end           -- under Quick setup, which has no group over it, too
+            if i > 1 then y = y + GROUP_GAP end    -- under Quick setup, which has no group over it, too
             group = ch.group
             local head = Words(win, 11, QUIET)
             head:SetPoint("TOPLEFT", MENU_X + 6, -y)
             head:SetText(group)
-            y = y + 20
+            y = y + GROUP_HEAD
         end
         local b = CreateFrame("Button", nil, win)
-        b:SetSize(MENU_W, 25)
+        b:SetSize(MENU_W, MENU_ROW)
         b:SetPoint("TOPLEFT", MENU_X, -y)
         b.lit = b:CreateTexture(nil, "BACKGROUND")
         b.lit:SetAtlas("Options_List_Active")

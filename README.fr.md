@@ -26,6 +26,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
   répit après une kill order accomplie sur quelqu'un ; pas de kill order sur un joueur de plus de 10 niveaux en dessous
   de toi (au-dessus, toujours) ; trois nouvelles par jour ; les automatiques durent un jour. Tous les clients rejettent
   celles qui enfreignent ces règles. Masquer les kill orders sur un joueur : clic droit, ou `/wpvp hide <nom>`.
+- **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
 - **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment.
 - **Notes Shame et Kudos personnelles** par défaut (partage au choix : Settings, Sharing).
 - **Anti-spam** : 30 messages par joueur et par 10 secondes ; `/wpvp ignore <nom>`.

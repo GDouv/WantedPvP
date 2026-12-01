@@ -29,6 +29,7 @@ CurseForge app does all of this by itself.
   on someone is fulfilled; no order on a player more than 10 levels below you (above you, always); three new orders a
   day; automatic orders last one day. Every client drops orders that break these rules. Hide every order on a player
   for yourself (right-click, or `/wpvp hide <name>`).
+- **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it.
 - **Bounties on trust.** An order's card shows how its poster has paid bounties lately.
 - **Shame and Kudos notes are yours alone** unless you choose to share them.
 - **Anti-spam.** 30 messages per sender per 10 seconds; `/wpvp ignore <name>` drops a player and what they shared.

@@ -310,6 +310,8 @@ local function OrderRow(o, me)
         local bits = { o.auto and (byMe and "by your death" or ("by %s's death"):format(GK.Show(o.by)))
             or ("by " .. (byMe and "you" or GK.Show(o.by))) }
         if backers > 0 then bits[#bits + 1] = Plural(backers, "backer") end
+        -- Wanted PvP: a bounty for more than one kill, and how many are got
+        if GK.KillsFor(o) > 1 then bits[#bits + 1] = ("%d of %d kills"):format((GK.KillsGot(o)), GK.KillsFor(o)) end
         -- where a guildie saw them last: what a hunter needs, and every guildie is one
         if o.seen then
             bits[#bits + 1] = o.seen.z and ("seen in %s, %s"):format(o.seen.z, GK.Ago(o.seen.t))
@@ -318,8 +320,8 @@ local function OrderRow(o, me)
         it.sub = table.concat(bits, " - ")
     else
         it.faded, it.right, it.rightColour = true, STATE_WORD[o.state] or "", BLOOD
-        it.sub = (o.doneBy and ("by " .. (o.doneBy == me and "you" or GK.Show(o.doneBy)) .. " - ") or "")
-            .. GK.Ago(o.paidAt or o.doneAt)
+        it.sub = (o.doneBy and ("by " .. (GK.KillsFor(o) > 1 and GK.GotBy(o)
+            or (o.doneBy == me and "you" or GK.Show(o.doneBy))) .. " - ") or "") .. GK.Ago(o.paidAt or o.doneAt)
     end
     return it
 end
@@ -674,13 +676,14 @@ end
 
 -- What the news says, by kind: who, then whom. "AU" is a C whose poster's death posted it.
 local SAID = { K = "%s killed %s", H = "%s helped kill %s", D = "%s fell to %s", F = "%s fulfilled the order on %s",
-    C = "%s put a price on %s", AU = "%s death put a price on %s", T = "%s added to the pot on %s" }
+    C = "%s put a price on %s", AU = "%s death put a price on %s", T = "%s added to the pot on %s",
+    FK = "%s got a bounty kill on %s" }      -- Wanted PvP: one kill of a multi-kill order (Guild.lua, AddHit)
 
 -- The news that is more than who killed whom, written in the page's other colour: an order fulfilled, a
 -- spree's milestone, a spree an enemy ended, a tormentor put down.
-local ACCENT = { F = true, S = true, E = true, M = true }
+local ACCENT = { F = true, FK = true, S = true, E = true, M = true }
 -- The news of kill orders, for the News's "Kill orders" view: posted (C, AU by a death), backed (T), got (F).
-local ORDER_NEWS = { F = true, C = true, AU = true, T = true }
+local ORDER_NEWS = { F = true, FK = true, C = true, AU = true, T = true }
 
 -- A kill and the assists on it are one line: the killing blow first, then who helped. Each had a line of
 -- its own, so one enemy killed by three of us was three lines, and two such kills filled the first turn of
@@ -808,6 +811,11 @@ local function NewsItems(limit)
             -- the short form, for a line too long for its row (FillRow): first names only
             line = said:format(Who2(GK.Show), GK.Show(e.n))
             short = said:format(Who2(FirstName), FirstName(e.n))
+            -- Wanted PvP: a multi-kill order's kill says which of how many ("2 of 3")
+            if (kind == "FK" or kind == "F") and e.kk and e.k then
+                local of = (" (%d of %d)"):format(e.k, e.kk)
+                line, short = line .. of, short .. of
+            end
             if paint then
                 painted = { name = said:format(Who2(GK.Show, true), Named(GK.Show(e.n), e.n, true)),
                     short = said:format(Who2(FirstName, true), Named(FirstName(e.n), e.n, true)) }
