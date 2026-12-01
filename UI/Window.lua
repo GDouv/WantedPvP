@@ -1,7 +1,8 @@
 -- Grudgekeeper - the window (/wpvp, the minimap button): the Sheriff's ledger, a sheet of parchment
 -- in the game's own frame (SettingsFrameTemplate, which Forever draws in bronze), as Guildhall's window is.
---   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard, Death list,
---   Grudges, News and You, then a step apart Shame and Kudos (NotesUI.lua adds those two lists).
+--   The game's tabs under the frame, one per page of GK.LedgerPages: Kill orders, Leaderboard (with the
+--   News), Death Note, Grudges and You, then a step apart Karma (NotesUI.lua adds it, with Shame and Kudos
+--   as its views).
 --   On the left that page's table; on the right the row you clicked - an enemy's wanted poster, a
 --   guildie's record (Profile.lua writes both, for here and the Inspect tab). Whatever opens a player's
 --   card from outside the book opens it here (GK.ShowInLedger).
@@ -51,6 +52,7 @@ local FACE = 30                                      -- a row's portrait; 26 ble
 -- kept the rank's room until 2026-11-07, which pushed their rows far to the right ("radene er skjøvet
 -- veldig til høyre", the owner); the name's heading, at 48, now stands over the name.
 local NAME_X, NAME_X_RANKED = 44, 74
+local EMPTY_X = NAME_X + 4                           -- an empty list's words, where a row's name would start (EmptyLedger)
 -- How far left of a row its tooltip stands: past the window's own edge, which is the list's 20 (FX) and the
 -- row's 4 in from it, and a little more.
 local TIP_GAP = 28
@@ -149,13 +151,16 @@ local function Action(def)
 end
 
 --- line: something stands on the line under the title this time - words, tabs or links.
-local function ListFrame(def, line)
+local function ListFrame(def, line, foot)
     local top = LIST_TOP
     if #Headings(def) == 0 then
         top = top - 30
         if not line then top = top - 16 end
     end
-    return top, math.floor((LIST_FOOT - top) / ROW_H)
+    -- a line at the foot (def.foot) takes two lines of small type from 14 up, 40 with its spacing: the rows stop
+    -- over it
+    local bottom = foot and PAGE_H - 42 or LIST_FOOT
+    return top, math.floor((bottom - top) / ROW_H)
 end
 
 --- Where each page of a list starts (0-based offsets into it): perPage rows a page (ROWS, where a page does
@@ -187,7 +192,9 @@ end
 
 local win
 local tab = 1
-local weekly = true          -- the leaderboard shows this week until you ask for all time
+-- The Leaderboard tab's view: "week" (until you ask for all time) or "all". The News was a third view of it from
+-- 2026-11-29 (#16: "eight tabs were too many") to 2026-12-01, when it got its tab back (the owner).
+local guildView = "week"
 local offset = 0             -- the first row shown, per the list as it stands
 local selected = {}          -- [tab] = the key of the row whose detail is shown
 -- A card opened from outside the book (GK.ShowInLedger) for someone no page has a row for: a select spec,
@@ -250,8 +257,8 @@ end
 -- took Most wanted's place and name on 2026-11-22, when the Death list became a page of its own: "most wanted
 -- høres jo nesten likt ut. er det andre bedre navn for den?" (the owner). What the game found, three ways: who
 -- killed you ("me"), who killed the guild ("killed"), and the guild on watch with the versus page ("guild").
--- The News: "All" and "Kill orders". As chosen, until the next login.
-local grudgesView, newsView = "me", "all"
+-- As chosen, until the next login.
+local grudgesView = "me"
 -- What draws the versus page and picks each side's colour: filled in further down, once Ink and the portraits
 -- are there.
 local Versus = {}
@@ -340,31 +347,69 @@ end
 --- long ago they were posted where the gold would stand - "enklere å se". It had up to seven headings -
 --- Fulfilled lately, Open orders, No bounty folded, Killed us most, Closed orders folded, Marked, Watched
 --- guild - and a heading could stand at the foot of one turn of the page with its rows on the next ("de
---- sidene der funker ikke så bra, for det blir rotete"). What a guildie got lately is the News's "Kill
---- orders" view now, Marked is Most wanted's second view, the watched guild a line under the title, and a
---- closed order is in the News and on its own card ("closed ones, no need"). Every open order, not LIST_MAX:
---- the minimap counted 46 and the page showed 25 ("minimap sier 46 stk på kill order men ser bare første 25",
---- the owner, 2026-11-21). An open order is live, someone paid for it and it runs out by itself (a week, two
+--- sidene der funker ikke så bra, for det blir rotete"). What a guildie got lately is this page's Done
+--- now (the News's "Kill orders" view from 2026-11-18 to 2026-11-29), Marked is Most wanted's second view,
+--- the watched guild a line under the title, and a closed order is in the News and on its own card ("closed
+--- ones, no need"). Every open order, not LIST_MAX: the minimap counted 46 and the page showed 25 ("minimap
+--- sier 46 stk på kill order men ser bare første 25", the owner, 2026-11-21). An open order is live, someone paid for it and it runs out by itself (a week, two
 --- at most off the wire: Guild.lua ORDER_DAYS); ten each a poster at most (MAX_OPEN_PER_POSTER), and the pages turn.
 -- The kill orders page's view ("kill orders kan bli 200 folk liksom", the owner, 2026-11-22). Its search went the
 -- next day: "det ble lagt til et søkefelt øverst i kill order? det likte jeg ikke. fjern det". One table: the
 -- file's locals.
-local ordersPage = { view = "all" }
+--
+-- Its views since 2026-11-29 (#16): Guild (every open order, All until then), Mine and Done. Bounties went: the
+-- orders with gold lead the list above a rule anyway, so it only hid the ones under it. Done has the orders a
+-- guildie got, which the News's "Kill orders" view showed among the ones posted and backed.
+local ordersPage = { view = "guild" }
+
+-- Done goes back a week, as long as an order runs (Guild.lua ORDER_DAYS). Guild.lua keeps a closed order longer
+-- (KEEP_CLOSED, KEEP_OWED while a share is owed), so every one of that week is still there.
+local DONE_DAYS = 7
 
 --- Is the order on the page as it stands?
 function ordersPage.Has(o, me)
-    local view = ordersPage.view
-    if view == "gold" and (GK.Pot(o)) <= 0 then return false end
-    if view == "mine" and o.by ~= me and not (o.pot and o.pot[me]) then return false end
+    if ordersPage.view == "mine" and o.by ~= me and not (o.pot and o.pot[me]) then return false end
     return true
 end
 
---- Every order again: for an order opened by its key.
+--- Every open order again: for an order opened by its key.
 function ordersPage.All()
-    ordersPage.view = "all"
+    ordersPage.view = "guild"
+end
+
+--- Was this order got lately enough to be under Done?
+function ordersPage.Done(o)
+    return o ~= nil and (o.state == "d" or o.state == "p") and o.doneBy ~= nil
+        and time() - (o.doneAt or 0) < DONE_DAYS * GK.DAY
+end
+
+--- A row's card for an order got: the order's card, said as what was got (DetailCard).
+local function DoneSpec(o)
+    local spec = PosterSpec(o.n, o, o)
+    spec.done = true
+    return spec
+end
+
+--- Done: the orders the guild got in the last week, the latest first. Who got them, where and when under the
+--- name; the bounty at the right, or nothing for an order without gold (it said "honour" there in the mockup, a
+--- word the owner did not want for it: 2026-11-14, at NewsItems).
+local function DoneItems()
+    local items = {}
+    for _, o in ipairs(GK.FulfilledLately(nil, DONE_DAYS * GK.DAY)) do
+        local mine = LIB.IsMyStoredName(o.doneBy)
+        local bits = { (mine and "you" or GK.Show(o.doneBy)) .. " got them" }
+        if o.doneZone and o.doneZone ~= "" then bits[#bits + 1] = o.doneZone end
+        bits[#bits + 1] = GK.Ago(o.doneAt)
+        local pot = GK.Pot(o)
+        items[#items + 1] = { key = "d:" .. o.key, name = GK.Show(o.n), class = o.c, face = { key = o.n, c = o.c },
+            desc = Short(o.l, o.c, o.r), sub = table.concat(bits, " - "), right = pot > 0 and GK.Coins(pot) or "",
+            select = DoneSpec(o), ts = o.doneAt, own = mine or nil }
+    end
+    return items, "No kill order got in the last week. The open ones are under All."
 end
 
 local function OrderItems()
+    if ordersPage.view == "done" then return DoneItems() end
     local items, me = {}, LIB.Me()
     local gold, free = {}, {}
     for _, o in ipairs(GK.OpenOrders()) do
@@ -381,10 +426,28 @@ local function OrderItems()
         it.rule = i == 1 and #gold > 0 or nil
         items[#items + 1] = it
     end
-    if ordersPage.view == "gold" then return items, "No open kill order has gold on it. All has the rest." end
-    if ordersPage.view == "mine" then return items, "None you posted or put gold on. All has everyone's." end
-    return items, "No open kill orders. Post one with Post a kill order, at the top of this page - or right-click "
-        .. "an enemy player and pick it there."
+    if #items > 0 then return items, "" end
+    -- Empty, it says when the last one was: what an empty page is missing is when something last happened on it
+    -- ("noe tekst som sier at det ikke har skjedd noe her siste X timene", the owner, 2026-12-01). A closed order
+    -- is kept two weeks (Guild.lua KEEP_CLOSED), so the last one heard of is in the store.
+    local mine = ordersPage.view == "mine"
+    local last
+    for _, o in pairs(GK.Store().orders) do
+        if (not mine or o.by == me or (o.pot and o.pot[me])) and (not last or (o.t or 0) > (last.t or 0)) then last = o end
+    end
+    local function Said(o)
+        if (o.state == "d" or o.state == "p") and o.doneBy and o.doneAt then
+            local who = LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy)
+            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(o.doneAt))
+        end
+        return ("on %s, was posted %s."):format(GK.Show(o.n), GK.Ago(o.t))
+    end
+    if mine then
+        return items, last and ("None of yours open. Your last, " .. Said(last))
+            or "None of yours open. Post one with the button at the top, or put gold on one under All."
+    end
+    return items, last and ("No open kill orders. The last one, " .. Said(last))
+        or "No open kill orders. Post one with the button at the top, or right-click an enemy player."
 end
 
 local function BoardItems()
@@ -398,6 +461,7 @@ local function BoardItems()
             c1 = tostring(k), c2 = tostring(d), c3 = a and tostring(a) or "-", right = tostring(p), mine = r.me,
             select = { kind = "record", key = r.who } }
     end
+    local weekly = guildView ~= "all"
     -- the top LIST_MAX, and you under them at your own place if you are further down
     for i, r in ipairs(GK.Board(weekly)) do
         if i <= LIST_MAX or r.me then Add(r, r.p, r.k, r.d, r.a, i) end
@@ -473,7 +537,8 @@ local function WantedItems()
             eye = GK.IsTracked and GK.IsTracked(e.key) or nil,       -- on your Death list
             own = me and e.w.victims[me] and true or nil }
     end
-    return items, "Nobody has killed any of us yet - not that the Sheriff heard of."
+    return items, "Nobody has killed any of us yet. Not that the Sheriff has heard of: a death counts when the "
+        .. "player runs Wanted PvP."
 end
 
 --- Grudges' third view: the guild on watch, with the versus page beside it - "vi må ha en VS på guilden i vi
@@ -681,9 +746,7 @@ local SAID = { K = "%s killed %s", H = "%s helped kill %s", D = "%s fell to %s",
 
 -- The news that is more than who killed whom, written in the page's other colour: an order fulfilled, a
 -- spree's milestone, a spree an enemy ended, a tormentor put down.
-local ACCENT = { F = true, FK = true, S = true, E = true, M = true }
--- The news of kill orders, for the News's "Kill orders" view: posted (C, AU by a death), backed (T), got (F).
-local ORDER_NEWS = { F = true, FK = true, C = true, AU = true, T = true }
+local ACCENT = { F = true, FK = true, S = true, E = true, M = true }    -- FK: a multi-kill bounty's kill (Wanted PvP)
 
 -- A kill and the assists on it are one line: the killing blow first, then who helped. Each had a line of
 -- its own, so one enemy killed by three of us was three lines, and two such kills filled the first turn of
@@ -892,8 +955,41 @@ local function NewsItems(limit)
                 ts = e.t, own = own, ink = accent, rightColour = accent }
         end
     end
-    return items, "Nothing yet. Kills, deaths and kill orders from everyone who runs Wanted PvP "
+    return items, "Nothing heard yet. Kills, deaths and kill orders from everyone who runs Wanted PvP "
         .. "show up here."
+end
+
+--- How far back a time is, for "in the last ...", rounded down so it never says more than is known: "minute",
+--- "12 minutes", "hour", "5 hours", "3 days".
+local function Span(t)
+    local s = math.max(0, time() - (t or time()))
+    if s < 2 * 60 then return "minute" end
+    if s < 3600 then return ("%d minutes"):format(math.floor(s / 60)) end
+    if s < 2 * 3600 then return "hour" end
+    if s < 2 * GK.DAY then return ("%d hours"):format(math.floor(s / 3600)) end
+    return ("%d days"):format(math.floor(s / GK.DAY))
+end
+
+-- The News's view: "guild", every line, or "mine", the lines you are in. Two links at the top as on Kill orders,
+-- in place of the Only mine box: "i news, endre så "only mine" isteden er en tab som vi har på kill orders, så blir
+-- det ikke så tomt i toppen heller" (the owner, 2026-12-01).
+local newsView = "guild"
+
+--- The News as its view stands: Mine keeps the lines you are in (a line's own: yours, or a kill you helped with).
+local function NewsPageItems()
+    local items, empty = NewsItems()
+    if newsView ~= "mine" then return items, empty end
+    local mine = {}
+    for _, it in ipairs(items) do
+        if it.own then mine[#mine + 1] = it end
+    end
+    -- none: how far back that is, the oldest line the News keeps (the feed is the latest first)
+    local feed = GK.Store().feed
+    local oldest = #mine == 0 and feed[#feed] and feed[#feed].t
+    if oldest then
+        return mine, ("Nothing of yours in the last %s. That is as far back as the News goes."):format(Span(oldest))
+    end
+    return mine, "Nothing of yours yet. Your kills, deaths and kill orders show up here as they happen."
 end
 
 --- The latest n lines of the guild's news, worded as the News page words them, the newest first.
@@ -931,11 +1027,13 @@ end
 --- The ledger's pages, in tab order; other files add theirs with GK.AddLedgerPage. A page is
 --- { name, items = fn -> items, empty text, headings, sub = fn(items, all) -> text, links = fn -> { { text,
 --- on, click } }, linksTail = fn -> text, sortable, max, side, add, icon, default = fn(items) -> the row chosen
---- when none is }. max: a sortable page with no section headings lists at most this many rows (GK.SortItems);
---- all, to sub, is how many there were before it. icon: the texture on its tab folded, down the frame's side.
+--- when none is }. max: a sortable page with no section headings lists at most this many rows (GK.SortItems), or
+--- fn -> that many or nil, for a page whose views differ; all, to sub, is how many there were before it. foot:
+--- fn -> a line at the foot of the list, left of the page count, or nil. icon: the texture on its tab folded,
+--- down the frame's side.
 --- onlyMine: fn -> whether Only mine shows and counts as the page stands (MineShown). versus: fn -> the guild
 --- whose versus page stands where the card would, or nil. views, setView, getView: a page whose rows differ
---- by view, for what looks for someone's row (RowAtHome).
+--- by view, for what looks for someone's row (RowAtHome); keepView: it looks in the view that is up first.
 --- headings: the column headings over the table, { text, x, justify, sort, tip, help }: a heading with a sort
 --- (an item field: "name", or a number, the biggest first) sorts the page when clicked, and tip finishes
 --- "Sort by ..." in its tooltip. help: fn -> lines its tooltip starts with, the first as a title, sorting
@@ -949,27 +1047,44 @@ GK.LedgerPages = {
     -- title and has a row more (ListFrame). In its own order: what was got lately, the gold, the rest.
     { name = "Kill orders", items = OrderItems, icon = MEDIA .. "mark", headings = {},
       add = { text = "Post a kill order", kind = "order" },
-      setView = function(view) ordersPage.All() ordersPage.view = view end,
+      setView = function(view) ordersPage.view = view end,
       links = function()
           local v = ordersPage.view
-          return { { text = "All", on = v == "all", click = function() ordersPage.view = "all" end },
-                   { text = "Bounties", on = v == "gold", click = function() ordersPage.view = "gold" end },
-                   { text = "Mine", on = v == "mine", click = function() ordersPage.view = "mine" end } }
+          return { { text = "All", on = v == "guild", click = function() ordersPage.view = "guild" end },
+                   { text = "Mine", on = v == "mine", click = function() ordersPage.view = "mine" end },
+                   { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end } }
+      end,
+      -- under the list, so nobody takes Done for all there is
+      foot = function()
+          if ordersPage.view ~= "done" then return nil end
+          return "Kill orders got in the last week. The open ones are under All."
       end,
       -- with no open order, your own record rather than a blank page; otherwise the first open order
       default = function(items)
           if #items > 0 then return nil end
           return { key = "me", select = { kind = "record", key = LIB.Me() } }
       end },
-    { name = "Leaderboard", items = BoardItems, icon = MEDIA .. "rank_1",
-      headings = { { "#", 12 }, { "Name", NAME_X_RANKED + 4 }, { "K", BOARD_K, "CENTER" }, { "D", BOARD_D, "CENTER" },
-          { "A", BOARD_A, "CENTER" }, { "Points", COL_RIGHT, "RIGHT", nil, nil, PointsHelp } },
+    -- The leaderboard, in its place so what opens it by number (GK.OpenWindow(2)) still finds it. The News was a view of
+    -- it from 2026-11-29 (#16) until it got its tab back (the owner, 2026-12-01: "jeg tror jeg vil ha News tab
+    -- tilbake"). No Only mine and no max: the board keeps you under its top LIST_MAX at your own place (BoardItems), and
+    -- its headings sort nothing. The first row is chosen by itself.
+    { name = "Leaderboard", icon = MEDIA .. "rank_1", sortable = true,
+      views = { "week", "all" },                            -- where a guildie's card looks (GK.ShowInLedger)
+      keepView = true,                                      -- ...the one that is up first (RowAtHome)
+      setView = function(view) guildView = view end,
+      getView = function() return guildView end,
+      onlyMine = function() return false end,
+      items = function() return BoardItems() end,
+      headings = function()
+          return { { "#", 12 }, { "Name", NAME_X_RANKED + 4 }, { "K", BOARD_K, "CENTER" }, { "D", BOARD_D, "CENTER" },
+              { "A", BOARD_A, "CENTER" }, { "Points", COL_RIGHT, "RIGHT", nil, nil, PointsHelp } }
+      end,
       links = function()
-          return { { text = "This week", on = weekly, click = function() weekly = true end },
-                   { text = "All time", on = not weekly, click = function() weekly = false end } }
+          return { { text = "This week", on = guildView == "week", click = function() guildView = "week" end },
+                   { text = "All time", on = guildView == "all", click = function() guildView = "all" end } }
       end,
       -- the week alone resets ("fjern resets in 3 days fra all time", the owner, 2026-11-22)
-      linksTail = function() return weekly and ResetText() or "" end },   -- the first row is chosen by itself
+      linksTail = function() return guildView == "week" and ResetText() or "" end },
     -- The list you made, and only that: no row gets here but by your click (DeathListItems). All of it, however
     -- many turns of the page, so no max.
     -- The Death Note since 2026-11-24, the Death list before: "kanskje kalle det Death Note isteden for Death List som
@@ -1076,33 +1191,29 @@ GK.LedgerPages = {
           if #items > 0 then return nil end
           return { key = "me", select = { kind = "record", key = LIB.Me() } }
       end },
-    -- Everything, or the kill orders alone: posted, backed, got. "Fulfilled lately" stood over the open orders
-    -- for a day; it is this view now ("fulfilled lately.. skal det være en tab i news isteden", the owner,
-    -- 2026-11-18).
+    -- The News, a tab of its own again after three days as a view of the Leaderboard (#16): "jeg tror jeg vil ha News tab
+    -- tilbake" (the owner, 2026-12-01). What happened in the guild, the latest first; the kill orders got stay under
+    -- Kill orders' Done, where #16 put them. Guild and Mine at the top the same day, in place of Only mine (newsView).
     { name = "News", sortable = true, max = LIST_MAX, icon = ICONS .. "INV_Scroll_03",
-      items = function()
-          local items, empty = NewsItems()
-          if newsView ~= "orders" then return items, empty end
-          local kept = {}
-          for _, it in ipairs(items) do
-              if ORDER_NEWS[it.kind] then kept[#kept + 1] = it end
-          end
-          return kept, "No kill orders in the news yet: one posted, backed or got shows up here."
-      end,
-      headings = { { "What happened", 48 } },
+      onlyMine = function() return false end,               -- Mine is a view of its own
+      setView = function(view) newsView = view == "mine" and "mine" or "guild" end,
+      getView = function() return newsView end,
+      items = NewsPageItems,
       links = function()
-          return { { text = "All", on = newsView ~= "orders", click = function() newsView = "all" end },
-                   { text = "Kill orders", on = newsView == "orders", click = function() newsView = "orders" end } }
-      end },
-    -- your own page, the last of the enemy's side: your card on the right, opened by itself (your row is
-    -- the first). Past the first two, so nothing opened by number moves (GK.AddLedgerPage).
-    { name = "You", items = YouItems, headings = {}, icon = ICONS .. "Ability_Warrior_BattleShout",
+          return { { text = "All", on = newsView ~= "mine", click = function() newsView = "guild" end },
+                   { text = "Mine", on = newsView == "mine", click = function() newsView = "mine" end } }
+      end,
+      headings = { { "What happened", 48 } } },
+    -- your own page: your card on the right, opened by itself (your row is the first). A step apart with Karma since
+    -- 2026-12-01 ("flytt tab You bort ved Karma", the owner), where it was the last of the enemy's side. Past the first
+    -- two, so nothing opened by number moves (GK.AddLedgerPage).
+    { name = "You", items = YouItems, headings = {}, icon = ICONS .. "Ability_Warrior_BattleShout", side = "right",
       sub = function() return "Your record, and what you did lately" end },
 }
 
 --- Adds a page, after the ledger's own unless def.before names the page (by its name) to sit in front of;
 --- a name nobody has goes last. Only before the book is first built: the tabs are made then. Pages are
---- opened by number only for the first two (GK.OpenWindow(1), (2): Kill orders and Leaderboard), so a
+--- opened by number only for the first two (GK.OpenWindow(1), (2): Kill orders and Guild), so a
 --- page put at 4 or later moves nothing that is opened by number - find a page by its def, not its index.
 function GK.AddLedgerPage(def)
     assert(not win, "GK.AddLedgerPage: the ledger is already built")
@@ -1145,6 +1256,7 @@ end
 function GK.SortItems(items, page)
     local key, mineOnly = GK.SortKey(page), GK.db.mineOnly == true and MineShown(page)
     local max = page and page.max
+    if type(max) == "function" then max = max() end
     if not (page and page.sortable) or (not key and not mineOnly and not max) then return items, #items end
     -- the sections: the rows before the first heading, then each heading with the rows under it
     local section, at, all = { rows = {} }, {}, 0
@@ -1197,7 +1309,8 @@ local function DetailCard(spec)
     if o and o.state ~= "o" then
         local word = STATE_WORD[o.state] or "CLOSED"
         local rows = { { "Closed", ("%s%s, %s"):format(word:sub(1, 1) .. word:sub(2):lower(),
-            o.doneBy and (" by " .. GK.WhoGotThem(o.doneBy, o.helpers)) or "", GK.Ago(o.paidAt or o.doneAt)) } }
+            o.doneBy and (" by " .. (GK.KillsFor(o) > 1 and GK.GotBy(o) or GK.WhoGotThem(o.doneBy, o.helpers))) or "",
+            GK.Ago(o.paidAt or o.doneAt)) } }
         -- where they were got, the bounty it carried, who posted it and why: what a guildie who was not
         -- there asks, from the news line of it ("når man trykker på den linjen i news så burde det være mer
         -- info om hvem som la ut kill order, for hvor mye og slikt", the owner, 2026-11-16)
@@ -1206,7 +1319,7 @@ local function DetailCard(spec)
         end
         local pot, backers = GK.Pot(o)
         local givers = backers + ((o.reward or 0) > 0 and 1 or 0)
-        rows[#rows + 1] = { "Bounty", pot > 0 and ("%s from %s"):format(GK.Coins(pot), Plural(givers, "guildie"))
+        rows[#rows + 1] = { "Bounty", pot > 0 and ("%s from %s"):format(GK.Coins(pot), Plural(givers, "player"))
             or "None" }
         local byMe = LIB.IsMyStoredName(o.by)
         local poster = byMe and "You" or GK.Show(o.by)
@@ -1218,14 +1331,45 @@ local function DetailCard(spec)
         for _, e in ipairs(GK.Owed()) do
             if e.o == o then owe[#owe + 1] = ("%s %s"):format(GK.Show(e.to), GK.MoneyText(e.share)) end
         end
+        local oweRow
         if #owe > 0 then
-            rows[2] = { "You owe", ("%s - mail or trade it, and it is marked paid."):format(#owe == 1 and owe[1]
+            oweRow = { "You owe", ("%s - mail or trade it, and it is marked paid."):format(#owe == 1 and owe[1]
                 or (table.concat(owe, ", ", 1, #owe - 1) .. " and " .. owe[#owe])) }
+            rows[2] = oweRow
             d.buttons = { { "Mark as paid", function() GK.PayShare(o) end } }
         end
         -- yours to tell, by your kill or with you there: here too, since a read letter is gone (GK.TellOrder)
         if GK.CanTellOrder(o) then
             d.buttons = { { "Tell the guild", function() GK.TellOrder(o) end }, d.buttons and d.buttons[1] }
+        end
+        -- A row under Done (#16): the card is what was got, as the mockup has it - when over the name, who got
+        -- them under it, then the bounty, when and how many helped, the order and its pot. The target's own
+        -- score and History are a click away on any other page of theirs.
+        if spec.done and (o.state == "d" or o.state == "p") and o.doneBy then
+            local rich = d.rich
+            local ago = AgoShort(o.doneAt)
+            rich.kicker = "Done - " .. ago:gsub("^(%d+)(%a)", "%1 %2")              -- "DONE - 2 H AGO"
+            rich.sub = "Got by " .. (LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy))
+            if o.doneZone and o.doneZone ~= "" then
+                rich.info = (rich.info and rich.info ~= "" and (rich.info .. " - ") or "") .. o.doneZone
+            end
+            local helped = #GK.Hunters(o) - 1
+            rich.tiles = {
+                { pot > 0 and GK.Coins(pot) or "None", "Bounty",
+                    givers > 0 and ("from %s"):format(Plural(givers, "player")) or "no gold on it" },
+                { ago == "now" and "now" or (ago:gsub(" ago$", "")), "Got", ago == "now" and "just now" or "ago" },
+                -- Wanted PvP: a multi-kill bounty's hunters, every one who had a part of its kills
+                GK.KillsFor(o) > 1 and { tostring(#GK.Hunters(o)), "Hunters", ("for %d kills"):format(GK.KillsFor(o)) }
+                    or { tostring(helped), "Helped", "in the group" },
+            }
+            local order = {}
+            if oweRow then order[1] = oweRow end
+            order[#order + 1] = { "Posted by", ("%s, %s"):format(poster, GK.Ago(o.t)) }
+            if o.note and o.note ~= "" then order[#order + 1] = { "Why", o.note } end
+            rich.sections = { { head = "The order", kind = "facts", rows = order } }
+            local potRows = GK.PotRows(o)
+            if potRows then rich.sections[2] = { head = "The pot", kind = "facts", rows = potRows } end
+            return d
         end
         -- the order's own section first, and the kicker says it is over ("ORDER FULFILLED") - unless a
         -- newer order on them is open, which keeps its own WANTED and its own section
@@ -1962,9 +2106,9 @@ local function BuildList(page)
     page.sub:SetPoint("TOPLEFT", 12, -44)
     page.sub:SetJustifyH("LEFT")
     page.sub:SetWordWrap(false)
-    -- A choice of what the page shows - the leaderboard's This week and All time, Grudges' Killed me, Killed us
-    -- most and the guild on watch, the News's All and Kill orders: an ink tab on the paper, in capitals, the chosen one
-    -- in blood with a thick line under it, and a rule under the row of them (tabRule). The owner's pick from
+    -- A choice of what the page shows - the Leaderboard tab's This week and All time, Grudges' Killed me, Killed
+    -- us most and the guild on watch, Kill orders' Guild, Mine and Done: an ink tab on the paper, in capitals, the
+    -- chosen one in blood with a thick line under it, and a rule under the row of them (tabRule). The owner's pick from
     -- the mockup (2026-11-18), over a bronze switch and leather bookmarks; it took the place of the game's
     -- radio buttons ("liker ikke de stygge radiobuttonsa"). Ink links with a thin underline, before those,
     -- "det var vanskelig å se at det var tabs der" (2026-11-06): the rule under the row and the thick line
@@ -2197,18 +2341,36 @@ local function BuildList(page)
     page.underline = underline                         -- a page with no heading row has no line under it
     page.rows = {}
     for i = 1, MAX_ROWS do page.rows[i] = BuildRow(page, i) end        -- as many as any page shows (ListFrame)
+    -- an empty list (EmptyLedger): what is missing in the title's type, a line or two under it, and ruled lines on down
     page.empty = page:CreateFontString(nil, "ARTWORK")
-    Ink(page.empty, FADED, TEXT_FONT, 12)
-    page.empty:SetPoint("TOPLEFT", 12, -(LIST_TOP + 12))
-    page.empty:SetPoint("RIGHT", -24, 0)
+    Ink(page.empty, INK, TITLE_FONT, 16)
     page.empty:SetJustifyH("LEFT")
-    page.empty:SetSpacing(3)
+    page.empty:SetWidth(PAGE_W - EMPTY_X - 20)
+    page.emptyText = page:CreateFontString(nil, "ARTWORK")
+    Ink(page.emptyText, FADED, TEXT_FONT, 11)
+    page.emptyText:SetJustifyH("LEFT")
+    page.emptyText:SetSpacing(2)
+    page.emptyText:SetWidth(PAGE_W - EMPTY_X - 20)
+    page.ruled = {}
+    for i = 1, MAX_ROWS do
+        local t = page:CreateTexture(nil, "BORDER")
+        Paint(t, "rule", 0.3)
+        t:SetHeight(1)
+        t:Hide()
+        page.ruled[i] = t
+    end
     -- turning through a long list: the spellbook's page arrows at the foot, and the mouse wheel
     -- in the gap between the last row (58 up) and the buttons at the foot (32 up), its arrows 36 to 56 up:
     -- on the foot's line, Read all covered "1-9" and left "of 21" (the store pictures, 2026-11-10)
     page.count = page:CreateFontString(nil, "ARTWORK")
     Ink(page.count, FADED, TEXT_FONT, 10)
     page.count:SetPoint("BOTTOMRIGHT", -46, 16)
+    -- a page's line at its foot (def.foot), from the left edge to short of the count and its arrows
+    page.foot = page:CreateFontString(nil, "ARTWORK")
+    Ink(page.foot, FADED, TEXT_FONT, 10)
+    page.foot:SetPoint("BOTTOMLEFT", 12, 14)
+    page.foot:SetJustifyH("LEFT")
+    page.foot:SetSpacing(2)
     local function Arrow(kind, dir)
         local b = CreateFrame("Button", nil, page)
         b:SetSize(20, 20)
@@ -2655,9 +2817,132 @@ local function BuildDetail(page, L)
     end
 end
 
+-- ---------------------------------------------------------------------------
+-- An empty page, both sides: "høyre og venstre side på egentlig nesten hver eneste tab burde ha bedre empty state,
+-- noe tekst som sier at det ikke har skjedd noe her siste X timene ... noe som kan fylle litt mer av vinduet?"; of
+-- three mockups the owner picked C, the empty ledger (2026-12-01).
+-- ---------------------------------------------------------------------------
+
+--- An empty list's page, as an empty ledger: the empty text's first sentence in the title's type, the rest in small
+--- type under it, both on the first two rows, and a faint ruled line under each row after them down to the foot.
+--- empty nil or "": the list has rows, and all of it goes.
+local function EmptyLedger(list, empty, top, perPage)
+    local on = empty ~= nil and empty ~= ""
+    local head, text = "", ""
+    if on then
+        head, text = empty:match("^(.-[%.!%?])%s+(.+)$")
+        if not head then head, text = "", empty end
+    end
+    list.empty:ClearAllPoints()
+    list.empty:SetPoint("TOPLEFT", list, "TOPLEFT", EMPTY_X, -(top + 12))
+    list.empty:SetText(head)
+    list.emptyText:ClearAllPoints()
+    if head ~= "" then
+        list.emptyText:SetPoint("TOPLEFT", list.empty, "BOTTOMLEFT", 0, -7)
+    else
+        list.emptyText:SetPoint("TOPLEFT", list, "TOPLEFT", EMPTY_X, -(top + 12))
+    end
+    list.emptyText:SetText(text)
+    -- the first rule under the words, however many lines they took: a long guild's name wraps the first sentence
+    local used = 12 + (head ~= "" and (tonumber(list.empty:GetStringHeight()) or 18) + 7 or 0)
+        + (tonumber(list.emptyText:GetStringHeight()) or 26)
+    local first = math.max(2, math.ceil((used + 6) / ROW_H))
+    for i, t in ipairs(list.ruled) do
+        local y = -(top + i * ROW_H)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", list, "TOPLEFT", 8, y)
+        t:SetPoint("TOPRIGHT", list, "TOPRIGHT", -8, y)
+        t:SetShown(on and i >= first and i <= perPage)
+    end
+end
+
+--- The guild's week for an empty page's right side: the kills and deaths every guildie told for this week, yours as
+--- well (GK.Board), and the kill orders the guild got since the reset.
+local function GuildWeek()
+    local k, d = 0, 0
+    for _, r in ipairs(GK.Board(true)) do k, d = k + (r.k or 0), d + (r.d or 0) end
+    local since = math.max(0, time() - GK.WeekStart())
+    return k, d, #GK.FulfilledLately(nil, since)
+end
+
+-- the Grudgekeeper's line over the guild's week, by the page; any other page gets the first
+local QUIET_SAID = "A quiet page is only a grudge still waiting for its name."
+local QUIET_SAYS = { Karma = "Kind words and bad blood alike: the Sheriff writes both down." }
+local QUIET_WORDS = { "Kills", "Deaths", "Orders got" }
+
+--- The right page's words for an empty list on a page with no card of its own (the News, Karma): a line from the
+--- Grudgekeeper under a small ornament, a rule, and the guild's week in three numbers. Built on the ledger's own
+--- right page only (Build); a card page elsewhere has none.
+local function BuildQuiet(page)
+    local q = CreateFrame("Frame", nil, page)
+    q:SetAllPoints()
+    q:Hide()
+    page.quiet = q
+    local W = PAGE_W
+    local diamond = q:CreateTexture(nil, "ARTWORK")
+    Paint(diamond, "blood")
+    diamond:SetSize(7, 7)
+    diamond:SetRotation(math.pi / 4)
+    diamond:SetPoint("TOP", q, "TOP", 0, -64)
+    for _, side in ipairs({ -1, 1 }) do
+        local line = q:CreateTexture(nil, "BORDER")
+        Paint(line, "rule", 0.6)
+        line:SetSize(64, 1)
+        line:SetPoint("CENTER", diamond, "CENTER", side * 44, 0)
+    end
+    q.said = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.said, INK, TITLE_FONT, 17)
+    q.said:SetWidth(W - 90)
+    q.said:SetJustifyH("CENTER")
+    q.said:SetSpacing(4)
+    q.said:SetPoint("TOP", diamond, "BOTTOM", 0, -22)
+    local rule = q:CreateTexture(nil, "BORDER")
+    Paint(rule, "rule", 0.6)
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", q, "TOPLEFT", 30, -220)
+    rule:SetPoint("TOPRIGHT", q, "TOPRIGHT", -30, -220)
+    q.label = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.label, FADED, TEXT_FONT, 10)
+    q.label:SetPoint("TOP", rule, "BOTTOM", 0, -16)
+    q.nums, q.words = {}, {}
+    for i, word in ipairs(QUIET_WORDS) do
+        local n = q:CreateFontString(nil, "ARTWORK")
+        Ink(n, i == 3 and BLOOD or INK, TITLE_FONT, 28)
+        n:SetPoint("TOP", q, "TOP", (i - 2) * 104, -268)
+        local w = q:CreateFontString(nil, "ARTWORK")
+        Ink(w, FADED, TEXT_FONT, 10)
+        w:SetPoint("TOP", n, "BOTTOM", 0, -4)
+        w:SetText(word:upper())
+        q.nums[i], q.words[i] = n, w
+    end
+    q.foot = q:CreateFontString(nil, "ARTWORK")
+    Ink(q.foot, FADED, TEXT_FONT, 10)
+    q.foot:SetWidth(W - 70)
+    q.foot:SetJustifyH("CENTER")
+    q.foot:SetPoint("TOP", q, "TOP", 0, -330)
+end
+
+--- The quiet words filled for the page they stand on (its name), or put away (nil).
+local function FillQuiet(page, name)
+    local q = page.quiet
+    if not q then return end
+    q:SetShown(name ~= nil)
+    if not name then return end
+    q.said:SetText(QUIET_SAYS[name] or QUIET_SAID)
+    -- Wanted PvP: the week is everyone's who runs the addon, in a guild or not
+    q.label:SetText("EVERYONE THIS WEEK")
+    local k, d, got = GuildWeek()
+    q.nums[1]:SetText(tostring(k))
+    q.nums[2]:SetText(tostring(d))
+    q.nums[3]:SetText(tostring(got))
+    q.foot:SetText("Since the weekly reset, from everyone who runs Wanted PvP.")
+end
+
 --- With no card, the page is blank but for the signature: no rule under nothing, and "choose a row" only
---- when the list has rows to choose (in the game it sat beside "0 open orders").
-local function FillDetail(page, d, anyRows)
+--- when the list has rows to choose (in the game it sat beside "0 open orders"). quiet: the ledger's page name, when
+--- its list is empty and it has no card of its own - its right page says the quiet words (FillQuiet).
+local function FillDetail(page, d, anyRows, quiet)
+    FillQuiet(page, not d and not anyRows and quiet or nil)
     local L = page.layout
     local rich = L.rich and d and d.rich or nil
     if page.richParts then
@@ -3262,6 +3547,7 @@ local function Build()
     win.detail:SetFrameLevel(level + 3)
     win.detail:SetSize(PAGE_W, PAGE_H)
     BuildDetail(win.detail)
+    BuildQuiet(win.detail)                             -- what it says beside an empty list (FillQuiet)
     -- the settings' page (Options.lua draws on it): the whole frame, as their own window was, so what is
     -- on it sits where it sat there
     win.settingsPage = CreateFrame("Frame", "WantedPvPSettings", win)
@@ -3528,7 +3814,9 @@ Refresh = function()
     local heads, action = Headings(def), Action(def)
     list.add:SetShown(action ~= nil)
     list.underline:SetShown(#heads > 0)
-    local top, perPage = ListFrame(def, last ~= nil or subText ~= "")
+    -- the foot's line: a page with no rows says it in its empty text
+    local footText = #items > 0 and def.foot and def.foot() or nil
+    local top, perPage = ListFrame(def, last ~= nil or subText ~= "", footText ~= nil)
     if list.top ~= top then
         list.top = top
         for i, row in ipairs(list.rows) do row:SetPoint("TOPLEFT", 4, -(top + (i - 1) * ROW_H)) end
@@ -3578,7 +3866,7 @@ Refresh = function()
             row:Hide()
         end
     end
-    list.empty:SetText(#items == 0 and empty or "")
+    EmptyLedger(list, #items == 0 and empty or nil, top, perPage)
     local more = #starts > 1
     list.count:SetShown(more)
     list.prev:SetShown(more)
@@ -3589,6 +3877,9 @@ Refresh = function()
         list.prev:SetEnabled(at > 1)
         list.next:SetEnabled(at < #starts)
     end
+    -- the foot's line, beside the pager when there is one
+    list.foot:SetWidth(more and PAGE_W - 150 or PAGE_W - 24)
+    list.foot:SetText(footText or "")
     -- the detail: the right-hand page, or the page turned
     local showDetail = not folded or turned
     list:SetShown(not folded or not turned)
@@ -3603,7 +3894,7 @@ Refresh = function()
     if showDetail and versus then Versus.Fill(win.versus, versus ~= "" and versus or nil, folded) end
     detail.back:SetShown(folded)
     detail.back.text:SetText("\194\171 Back to " .. def.name:lower())
-    if showDetail and not versus then FillDetail(detail, card or DetailCard(chosen and chosen.select), #items > 0) end
+    if showDetail and not versus then FillDetail(detail, card or DetailCard(chosen and chosen.select), #items > 0, def.name) end
 end
 
 function GK.OpenWindow(page)
@@ -3614,26 +3905,35 @@ function GK.OpenWindow(page)
     Refresh()
 end
 
+-- The Leaderboard's old name, "Guild" until 2026-11-30, when the public board's leaderboard came beside the guild's and
+-- it took back its own (#28, the owner): what opens it by that name lands on it (GK.OpenLedgerView). The News, a view of
+-- it from 2026-11-29 (#16), is a page of its own again since 2026-12-01.
+local MERGED = { Guild = "board" }
+
 --- A page by its name ("Grudges"): past the first two, a page's number can move (GK.AddLedgerPage).
 function GK.OpenLedgerPage(name)
+    if MERGED[name] then return GK.OpenLedgerView("Leaderboard", MERGED[name]) end
     for i, def in ipairs(GK.LedgerPages) do
         if def.name == name then return GK.OpenWindow(i) end
     end
     GK.OpenWindow(1)
 end
 
---- The kill orders page, on this order (by its key) when it has a row there; else the page as it was.
+--- The kill orders page, on this order (by its key) when it has a row there: under Guild while it is open, under
+--- Done for a week once got. Else the page as it was.
 function GK.OpenOrder(orderKey)
-    ordersPage.All()                                 -- whatever was shown: that order's row
-    GK.OpenWindow(1)                                 -- first: choosing the tab starts the page afresh
     local o = type(orderKey) == "string" and GK.Store().orders[orderKey]
-    if o and o.state ~= "o" then
+    local done = o and ordersPage.Done(o)
+    -- whatever was shown: that order's row
+    if done then ordersPage.view = "done" else ordersPage.All() end
+    GK.OpenWindow(1)                                 -- first: choosing the tab starts the page afresh
+    if o and o.state ~= "o" and not done then
         -- an order that is over has no row on the page, which lists the open ones: its card, pinned over it
         pinned = PosterSpec(o.n, o, o)
         turned = turned or Folded()
         Refresh()
     elseif o then
-        selected[1] = "o:" .. orderKey
+        selected[1] = (done and "d:" or "o:") .. orderKey
         -- the turn of the list its row is on, so the row marked is in sight (Refresh finds the turn's start)
         for n, it in ipairs(GK.LedgerPages[1].items()) do
             if it.key == selected[1] then
@@ -3674,22 +3974,31 @@ function GK.ShowLedgerSettings()
     Refresh()
 end
 
---- The ledger at a page found by its name, in one of its views: Grudges' "me", "killed" or "guild", the
---- News's "all" or "orders".
+--- The ledger at a page found by its name, in one of its views: Grudges' "me", "killed" or "guild"; Leaderboard's
+--- "week", "all", or "board" (the leaderboard, on the week or all time as it was); Kill orders' "guild", "mine" or
+--- "done". The News's old "orders" view is Kill orders' Done, and the Leaderboard's "news" view (#16) the News page.
 function GK.OpenLedgerView(name, view)
+    if name == "News" and view == "orders" then name, view = "Kill orders", "done" end
+    if name == "Leaderboard" and view == "news" then name, view = "News", nil end
+    if MERGED[name] then name, view = "Leaderboard", MERGED[name] end
     if name == "Grudges" then
-        grudgesView = (view == "guild" or view == "killed" or view == "faction") and view or "me"
+        grudgesView = (view == "guild" or view == "killed" or view == "faction") and view or "me"   -- faction: Wanted PvP
     end
-    if name == "News" then newsView = view == "orders" and "orders" or "all" end
+    if name == "Leaderboard" then
+        if view == "board" then guildView = guildView == "all" and "all" or "week"
+        else guildView = view == "all" and "all" or "week" end
+    end
+    if name == "Kill orders" then ordersPage.view = (view == "mine" or view == "done") and view or "guild" end
+    if name == "News" then newsView = view == "mine" and "mine" or "guild" end
     GK.OpenLedgerPage(name)
 end
 
 -- Where a card opened from outside the book looks for a row about them, after the page that is up: an
 -- enemy on your Death list, then your Grudges, who killed you and who killed the guild (an open order on them
--- goes first of all, GK.ShowInLedger); a guildie or you on the You page (yours) and the leaderboard; a note's
--- card on the lists it is from.
+-- goes first of all, GK.ShowInLedger); a guildie or you on the You page (yours) and the leaderboard;
+-- a note's card on the lists it is from.
 local HOMES = { poster = { "Death Note", "Grudges" }, record = { "You", "Leaderboard" },
-    card = { "Shame", "Kudos" } }
+    card = { "Karma" } }                 -- both its views (RowAtHome)
 
 --- Is this row about whom the spec is: the same kind of card, on the same player (GK.SameName: another
 --- realm spelling, a surname one side left off). A card made by a function says whose it is with key.
@@ -3720,7 +4029,17 @@ local function RowAtHome(i, spec)
     local def = GK.LedgerPages[i]
     if not def.views then return RowAbout(i, spec) end
     local was = def.getView()
-    for _, view in ipairs(def.views) do
+    -- a page that keeps its view (def.keepView, the Guild tab) looks in the one that is up first: a guildie's card
+    -- opened from outside left All time for This week, where nearly everyone also is
+    -- (only one of its views: the News is no home for a card)
+    local views = def.views
+    if def.keepView then
+        views = {}
+        for _, view in ipairs(def.views) do
+            if view == was then table.insert(views, 1, view) else views[#views + 1] = view end
+        end
+    end
+    for _, view in ipairs(views) do
         def.setView(view)
         local n, key = RowAbout(i, spec)
         if n then return n, key end
@@ -3777,15 +4096,15 @@ function GK.ShowInLedger(spec)
 end
 
 --- The ledger open at a page found by its name, on the row with this key when the page has one; the book
---- open or folded (folded, nil: as it is) and the leaderboard on this week or all time (weeklyBoard, nil:
---- as it is). For the screenshot mode (Shots.lua), which names the page it wants a picture of. False when
---- there is no such page.
+--- open or folded (folded, nil: as it is) and the Guild tab on this week's or all time's leaderboard
+--- (weeklyBoard, nil: as it is). For the screenshot mode (Shots.lua), which names the page it wants a picture
+--- of. False when there is no such page.
 function GK.ShowLedgerPage(name, rowKey, folded, weeklyBoard)
     if not win then Build() end
     for i, def in ipairs(GK.LedgerPages) do
         if def.name == name then
             if folded ~= nil and folded ~= Folded() then Fold(folded) end
-            if weeklyBoard ~= nil then weekly = weeklyBoard end
+            if weeklyBoard ~= nil then guildView = weeklyBoard and "week" or "all" end
             SelectTab(i)
             selected[i] = rowKey
             win:Show()

@@ -303,15 +303,15 @@ end
 -- ---------------------------------------------------------------------------
 -- The three list pages
 -- ---------------------------------------------------------------------------
--- A page each, because the list is the tab: Shame and Kudos are the friendly ones, over the right page
+-- Shame and Kudos are the friendly ones, one tab since 2026-11-30 (Karma, below), over the right page
 -- (side = "right") - a blacklist and praise, two lists, not one ("vil ikke slå sammen shame og kudos for
 -- shame er blacklist og kudos er ros til spillere vi møter", the owner, 2026-11-16).
 local PAGE_WORD = { watch = "Shame", kudos = "Kudos" }
 local EMPTY = {
-    watch = "Nobody is on your Shame list. It is for players to be careful with - a ninja looter, a scammer. "
-        .. "Use Put someone on Shame, at the top of this page - someone who just left your group is on its list.",
-    kudos = "Nobody has kudos yet. Use Give someone kudos, at the top of this page, or right-click a good "
-        .. "player and pick Give kudos.",
+    -- the first sentence on the empty page's first line, the rest in small type under it (Window.lua, EmptyLedger)
+    watch = "Nobody is on your Shame list. It is for players to be careful with: a ninja looter, a scammer. "
+        .. "Put someone on it with the button at the top.",
+    kudos = "Nobody has kudos yet. Give someone kudos with the button at the top, or right-click a good player.",
 }
 
 -- each list page's own action, at the top of the page: it opens the who-picker (Pick.lua)
@@ -386,29 +386,41 @@ function GK.GuildCard(guild)
     return d
 end
 
--- The friendly lists have pages of their own, at the right.
-for _, list in ipairs({ "watch", "kudos" }) do
-    GK.AddLedgerPage({
-        name = PAGE_WORD[list], list = list, sortable = true, side = "right", add = { text = ADD[list], kind = list },
-        max = GK.LIST_MAX,                  -- the latest 25 (Window.lua): "ikke evig pages" (the owner, 2026-11-10)
-        -- its tab folded, down the frame's side (Window.lua): a rogue in the shadows for the ninja looters,
-        -- a gift for a good player
-        icon = "Interface\\Icons\\" .. (list == "watch" and "Ability_Stealth" or "INV_Misc_Gift_02"),
-        items = function() return GK.NotesItems(list) end,
-        headings = { { "Player", 48, nil, "name", "name, A to Z" }, { "Votes", COL_RIGHT, "RIGHT", "votes", "votes" } },
-        -- how many are on it, all of them, and how many of those the page lists when not all
-        sub = function(items, all)
-            all = all or #items
-            local text = ("%s on %s"):format(Plural(all, "player"), PAGE_WORD[list])
-            return all > #items and ("%s - the latest %d here"):format(text, #items) or text
-        end,
-    })
-end
+-- Karma, one tab for the two lists (#17, choice 7): "Kudos is good karma, Shame is bad karma" - the tab is called
+-- Karma (the owner, 2026-11-29). The lists stay two, as the page's views at its top, as Kill orders has its own.
+local karmaView = "watch"
 
---- Open the ledger at the page of a list: "watch" or "kudos"; anything else at the first page.
+GK.AddLedgerPage({
+    name = "Karma", sortable = true, side = "right",
+    views = { "watch", "kudos" },                    -- a card opened from outside finds its row in either
+    setView = function(view) if PAGE_WORD[view] then karmaView = view end end,
+    getView = function() return karmaView end,
+    links = function()
+        return { { text = "Shame", on = karmaView == "watch", click = function() karmaView = "watch" end },
+                 { text = "Kudos", on = karmaView == "kudos", click = function() karmaView = "kudos" end } }
+    end,
+    add = function() return { text = ADD[karmaView], kind = karmaView } end,
+    max = GK.LIST_MAX,                  -- the latest 25 (Window.lua): "ikke evig pages" (the owner, 2026-11-10)
+    -- its tab folded, down the frame's side (Window.lua): a seal of judgement, over both lists
+    icon = "Interface\\Icons\\" .. "Spell_Holy_SealOfWisdom",
+    items = function() return GK.NotesItems(karmaView) end,
+    headings = { { "Player", 48, nil, "name", "name, A to Z" }, { "Votes", COL_RIGHT, "RIGHT", "votes", "votes" } },
+    -- how many are on the view's list, at the right end of the views' row (a page with views has no line under its
+    -- title, Window.lua), and that the page lists the latest of them when not all
+    linksTail = function()
+        local all = #GK.PeopleOn(karmaView)
+        if GK.LIST_MAX and all > GK.LIST_MAX then return ("the latest %d of %d"):format(GK.LIST_MAX, all) end
+        return Plural(all, "player")
+    end,
+})
+
+--- Open the ledger at Karma, on a list's view: "watch" or "kudos"; anything else at the first page.
 function GK.OpenNotes(list)
     for i, def in ipairs(GK.LedgerPages) do
-        if def.list == list then return GK.OpenWindow(i) end
+        if def.name == "Karma" and PAGE_WORD[list] then
+            karmaView = list
+            return GK.OpenWindow(i)
+        end
     end
     GK.OpenWindow(1)
 end
@@ -702,9 +714,42 @@ end
 -- ledger: each list page's action at its top, or Add a note on their notes' card.
 local MENU_LIST = { watch = "Put on Shame", kudos = "Give kudos" }
 
+--- The race a GUID's player is of, as the game says it: true for the other side, false for ours, nil when it can't
+--- say - or when the GUID's name isn't the one on the menu (a chat line can name another player than who wrote it).
+local function GuidEnemy(guid, key)
+    if not (guid and GetPlayerInfoByGUID) then return nil end
+    local ok, _, _, _, raceFile, _, name = pcall(GetPlayerInfoByGUID, guid)
+    if not ok or Secret(raceFile) or Secret(name) then return nil end
+    if type(name) ~= "string" or name == "" or not GK.SameName(GK.KeyOf(name) or "", key) then return nil end
+    return GK.EnemyRace(raceFile)
+end
+
+--- Is a friendly menu about an enemy after all? The game opens its friendly menu on any name in chat - an enemy who
+--- yells, say (ItemRefHandlers.lua) - and an addon's unit frame may open it on any target: "ifølge en kompis så fikk han
+--- opp shame og kudos" on an enemy (the owner, 2026-11-30). Their unit says it. Without one, the race the game gives
+--- their GUID: the menu's own, else the chat line's sender's (a name in chat comes with its line, not its GUID). Else
+--- what we know of them: a fight of ours, or the race we saw. t: { key, rf } as MenuPlayer read it.
+local function MenuEnemy(ctx, t)
+    local unit = Text(ctx.unit)
+    if unit then return GK.Hostile ~= nil and GK.Hostile(unit) == true end
+    local enemy = GuidEnemy(Text(ctx.guid), t.key)
+    local line = ctx.lineID
+    if enemy == nil and type(line) == "number" and not Secret(line) and C_ChatInfo and C_ChatInfo.GetChatLineSenderGUID then
+        -- secret in chat lockdown: then we go by what we know
+        local ok, guid = pcall(C_ChatInfo.GetChatLineSenderGUID, line)
+        if ok and not Secret(guid) then enemy = GuidEnemy(Text(guid), t.key) end
+    end
+    if enemy ~= nil then return enemy end         -- the game's word on their race decides, either way
+    if GK.char and GK.char.foes and GK.char.foes[t.key] then return true end
+    local rf = t.rf or (GK.FaceOf and GK.FaceOf(t.key).rf)
+    return GK.EnemyRace(rf) == true
+end
+GK.MenuEnemy = MenuEnemy
+
 local function OnFriendlyNotesMenu(_, root, ctx)
     local t = MenuPlayer(ctx)
     if not t then return end
+    if MenuEnemy(ctx, t) then return end      -- your own side's lists; an enemy's own menu has Profile.lua's lines
     local key = t.key
     -- each line its own (Settings, Right-click menu, 2026-11-24): Shame, Kudos and their notes
     local shown = {}
@@ -1144,7 +1189,7 @@ local function PrintHelp()
     print("  /wpvp shame <first> <surname> [text]  - put a player on your Shame list")
     print("  /wpvp kudos <first> <surname> [text]  - put a player on your Kudos list")
     print("  /wpvp move <first> <surname> shame|kudos|none  - move your mark on a player")
-    print("  /wpvp notes  - open the Shame page (/wpvp kudos opens Kudos)")
+    print("  /wpvp notes  - open Karma on Shame (/wpvp kudos on Kudos)")
     print("  /wpvp import  - take over Guild Grudge's notes (import force: again)")
 end
 

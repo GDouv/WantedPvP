@@ -298,10 +298,11 @@ local function PlaySounds(key, x, tip)
     return { kind = "line", label = "Play sounds", height = 40, parts = { Tick(x, 52, check) } }
 end
 
-local function WarnRow(setting, label, sound, help)
+local function WarnRow(setting, label, sound, help, tag)
     local parts = { Drop(282, 106, Cell(setting, WARN_WAYS, function() return GK.WarnStyle(setting) end)) }
     if sound then parts[#parts + 1] = Drop(404, 158, sound) end
-    return { kind = "line", label = label, help = help, stripe = true, height = help and 56 or 44, parts = parts }
+    return { kind = "line", label = label, help = help, tag = tag, stripe = true, height = help and 56 or 44,
+        parts = parts }
 end
 
 -- How tall each kind of row is on the page, which holds PAGE_ROOM under its heading (the window, below):
@@ -375,13 +376,15 @@ function GK.SettingsChapters()
                 GK.Changed()
             end)),
         WarnRow("kudosGroup", "A Kudos player joins my group"),
-        -- 2026-11-24: "skal vi prøve å legge til warning om fiender targeter oss?" (the owner); off to begin with
+        -- 2026-11-24: "skal vi prøve å legge til warning om fiender targeter oss?" (the owner); off to begin with.
+        -- In beta (2026-11-29, #22): "A Death Note enemy targets me burde merkes at er 'i beta'" (the owner), as it
+        -- rests on an enemy's nameplate, which nobody has seen work in game yet.
         WarnRow("targetedBy", "A Death Note enemy targets me",
             SoundCell("target", function() return GK.db.targetSound end, function(value)
                 GK.db.targetSound = value
                 GK.Changed()
             end),
-            "Out of a fight, and only one you can see: enemy nameplates on."),
+            "In beta. Out of a fight, and only one you can see: enemy nameplates on.", "BETA"),
     }
 
     -- Quick setup (2026-11-24): what you see, what you share, and what each comes to
@@ -641,6 +644,7 @@ local PAGE_X, PAGE_W, PAGE_Y = 208, 570, 94
 local TEXT_X = 10                         -- where a row's words begin
 -- these pages' own colours, whatever the skin: the game's options' gold and white, and a quiet grey
 local GOLD, WHITE, QUIET = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.73, 0.68, 0.6 }
+local TAG_INK = { 0.88, 0.64, 0.29 }      -- a row's tag (BETA): the amber of the design's mockup E
 local OFF_WORDS = "|cff8d8d8d%s|r"
 local CHECKBOX, DROPDOWN = "MinimalCheckboxTemplate", "WowStyle1DropdownTemplate"
 
@@ -764,6 +768,19 @@ local function LineRow(parent, y, r, striped)
     local first = r.parts[1]
     if first then f.label:SetWidth(first.x - TEXT_X - 6) end
     f.label:SetText(r.label)
+    if r.tag then
+        -- a word in a thin box right after the label, as the design's mockup E draws it (BETA, #22)
+        f.tag = CreateFrame("Frame", nil, f, "BackdropTemplate")
+        f.tag:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        f.tag:SetBackdropBorderColor(TAG_INK[1], TAG_INK[2], TAG_INK[3], 0.7)
+        f.tag.text = Words(f.tag, 10, TAG_INK)
+        f.tag.text:SetPoint("CENTER", 0, 0)
+        f.tag.text:SetText(r.tag)
+        f.tag:SetSize((f.tag.text:GetStringWidth() or 0) + 8, 14)
+        local wide = (f.label.GetUnboundedStringWidth and f.label:GetUnboundedStringWidth())
+            or f.label:GetStringWidth() or 0
+        f.tag:SetPoint("LEFT", f.label, "LEFT", wide + 8, 0)
+    end
     if r.help then
         f.help = Words(f, 11, QUIET)
         f.help:SetPoint("TOPLEFT", TEXT_X, -36)

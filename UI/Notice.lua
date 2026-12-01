@@ -365,7 +365,11 @@ local function TargetMacro(name)
 end
 
 local function BuildBubble()
-    bubble = CreateFrame("Frame", "WantedPvPNearBubble", btn, "BackdropTemplate")
+    -- Hung from the screen, not the letter: the letter can go in a fight (nothing left to say), and the game's
+    -- button over the bubble can't, so a bubble of the letter's went with it and left a click there that
+    -- nothing showed - one to turn the camera by ran /cleartarget (the review, 2026-11-29).
+    bubble = CreateFrame("Frame", "WantedPvPNearBubble", UIParent, "BackdropTemplate")
+    bubble:SetFrameStrata(btn:GetFrameStrata())
     bubble:SetSize(BUBBLE_W, BUBBLE_H)
     bubble:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", 18, -2)
     bubble:SetFrameLevel(btn:GetFrameLevel() + 6)
@@ -412,8 +416,10 @@ local HideBubble
 local function BuildClicker()
     clicker = CreateFrame("Button", "WantedPvPTargetButton", UIParent, "SecureActionButtonTemplate")
     clicker:SetFrameStrata("HIGH")
-    -- both: the game's secure button acts on the press or the release, as the player's settings say
-    clicker:RegisterForClicks("AnyUp", "AnyDown")
+    -- The release only: a mouse click on the game's secure button acts on the release whatever the player's
+    -- settings say (SecureActionButton_OnClick, SecureTemplates.lua: isSecureMousePress). Registered for the
+    -- press too, PostClick hid the button at the press and the release that targets never came.
+    clicker:RegisterForClicks("AnyUp")
     clicker:SetAttribute("type", "macro")
     clicker:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -422,7 +428,8 @@ local function BuildClicker()
     end)
     clicker:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- targeted: the bubble has done its job (out of combat; in a fight the button can't be hidden)
-    clicker:SetScript("PostClick", function()
+    clicker:SetScript("PostClick", function(_, _, down)
+        if down then return end
         if bubble then bubble.due = 0 end
         HideBubble()
     end)
@@ -454,7 +461,14 @@ LibStub("LibForever-1.0").On("PLAYER_REGEN_ENABLED", function() HideBubble() end
 
 --- The bubble over the letter: key is whom it says is near, and a click on it targets them when it can.
 local function ShowBubble(key)
-    if not bubble then BuildBubble() end
+    if not bubble then
+        BuildBubble()
+        -- the letter gone: so is the bubble, and its button with it - at the end of the fight, if in one
+        btn:HookScript("OnHide", function()
+            bubble.due = 0
+            HideBubble()
+        end)
+    end
     local name = GK.Show(key)
     local macro = TargetMacro(name)
     local hint = ""

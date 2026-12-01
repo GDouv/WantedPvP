@@ -53,6 +53,9 @@
 --   U;1;name                                                   forget my kills, deaths and news about
 --                                                              this player (a grudge that was wrong)
 --   Y;1;poster;id                                              I paid my share of a fulfilled order
+--   I;1;poster;id;payer;state                                  what came to me, a hunter of that order, from
+--                                                              one who owes me: r received, n not received
+--                                                              (the debts, #18)
 --   G;1;kind;name;class;race;level;zone;t;guild;times;points  a kill (K) or death (D) of mine said again to a
 --                                                              guildie who was away (answering a Q, and at my
 --                                                              own login): when it was, the enemy's guild, my
@@ -77,7 +80,7 @@ local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Cor
 local PREFIX = "WantedPvP"
 GK.PREFIX = PREFIX
 local PROTO = 1
--- Public: five open at once (ten in a guild), and at most POST_PER_DAY new ones a day by hand (Guards, below)
+-- Public: five open at once (ten in a guild), and at most Pub.POST_PER_DAY new ones a day by hand (Guards, below)
 local MAX_OPEN_PER_POSTER = 5
 -- Open orders are counted by themselves: at 149 open a guild's closed ones were all dropped, the player's own
 -- unpaid ones with them (a guild of 700 simulated, 2026-11-22). Ours are never let go to make room.
@@ -109,6 +112,10 @@ local CAMP_FOR, CAMP_DEATHS = 30 * 60, 3
 local RECENT_PAIRS = 10                  -- deaths kept per enemy for the rules above, at most
 local KEEP_CLOSED = 14 * GK.DAY          -- withdrawn, expired and paid orders, then gone
 local KEEP_OWED = 30 * GK.DAY            -- a fulfilled order still owed stays this long
+-- A part owed this long with no word of paying stops its payer's new orders, on every client that heard the
+-- order got (choice 11, the owner and Daniel, 2026-11-29; #18). Disputes are kept to be read by hand.
+local OWED_LOCK = 3 * GK.DAY
+local MAX_DISPUTES, KEEP_DISPUTES = 200, 30 * GK.DAY
 local LATELY = GK.DAY                    -- an order somebody got stays in sight this long (GK.FulfilledLately)
 local BOARD_STALE = 60 * GK.DAY          -- a guildie not heard from in this long leaves the board
 local STATES = { o = 0, d = 1, p = 2, x = 2, e = 2 }   -- an order only ever moves forward
@@ -266,7 +273,22 @@ local MAX_PARTS = 6                     -- a seventh PC is not heard of
 local PART_NUMS = { "p", "k", "d", "a" }
 local WEEK_NUMS = { "wp", "wk", "wd", "wa" }
 
---- The parts a B or an R names, by mark; nil when it names none (an older client, or a row without).
+--- Whether a part's points could be real: no kill is worth more than the best level, revenge, avenging and a kill
+--- order together (Core.lua, GK.Points: 4 + 1 + 1 + 3), no assist more than that less the order and ASSIST_LESS
+--- (4 + 1 + 1 - 1), the rules since 1.0; a part has always carried its assists (1.4.0 brought both). A part saying
+--- more was made up, and one R of our own row could add 10 000 000 points to our record (the validation audit's
+--- H1, 2026-11-28). The same for this week's numbers.
+local function Possible(x)
+    local top = 0
+    for _, v in pairs(GK.POINTS) do top = math.max(top, v) end
+    local most = top + GK.REVENGE_BONUS + GK.AVENGE_BONUS
+    local kill, assist = most + GK.ORDER_BONUS, most - GK.ASSIST_LESS
+    if x.p > kill * x.k + assist * (x.a or 0) then return false end
+    return not x.w or (x.wp or 0) <= kill * (x.wk or 0) + assist * (x.wa or 0)
+end
+
+--- The parts a B or an R names, by mark; nil when it names none (an older client, or a row without). A part
+--- with more points than its kills and assists could make is not read (Possible).
 local function ReadParts(text)
     if type(text) ~= "string" or text == "" or #text > 500 then return nil end
     local out, n = {}, 0
@@ -283,9 +305,11 @@ local function ReadParts(text)
                     part.wp, part.wk = Int(wp, 0, 1e7) or 0, Int(wk, 0, 1e6) or 0
                     part.wd, part.wa = Int(wd, 0, 1e6) or 0, Int(wa, 0, 1e6) or 0
                 end
-                out[id] = part
-                n = n + 1
-                if n >= MAX_PARTS then break end
+                if Possible(part) then
+                    out[id] = part
+                    n = n + 1
+                    if n >= MAX_PARTS then break end
+                end
             end
         end
     end
@@ -589,11 +613,12 @@ end
 --- unless its hunter told guild chat, a line in the news was all anyone else saw of it ("noen drepte en på
 --- kill order nå. men det er ikke egentlig mulig for meg, som ikke var med, å egentlig se det", the owner,
 --- 2026-11-14). The day counts from doneAt, which is when the kill was made where we heard its F, and
---- when we came to hear of it where we did not (o.late, ApplyOrder).
-function GK.FulfilledLately(max)
+--- when we came to hear of it where we did not (o.late, ApplyOrder). within: seconds back in place of the day,
+--- for the ledger's Done (Window.lua), which goes back a week.
+function GK.FulfilledLately(max, within)
     local list, now = {}, time()
     for _, o in pairs(GK.Store().orders) do
-        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or 0) < LATELY then
+        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or 0) < (within or LATELY) then
             list[#list + 1] = o
         end
     end
@@ -620,16 +645,14 @@ end
 -- and the order is fulfilled at the Nth. The gold is shared by kills: a 3 gold bounty for 3 kills pays 2 gold to
 -- one who got 2 of them and 1 to one who got 1 (GK.Part). Who was with them (helpers) shares only a one-kill
 -- order's, as before. N can't be more than the most the target killed one player (GK.MaxKillsOn): a grudge as
--- big as theirs, never bigger. And a hunter's kills on one order count at most one each HIT_GAP, so no bounty
+-- big as theirs, never bigger. And a hunter's kills on one order count at most one each GK.HIT_GAP, so no bounty
 -- pays for camping a corpse. An order that runs out with some of its kills got pays for those (GK.Sweep).
-local MAX_KILLS = 10
-local HIT_GAP = 10 * 60
-GK.MAX_KILLS, GK.HIT_GAP = MAX_KILLS, HIT_GAP
+GK.MAX_KILLS, GK.HIT_GAP = 10, 10 * 60      -- not locals: the file is at Lua's 200 locals of its own
 
 --- How many kills an order is for: 1 unless it says more.
 function GK.KillsFor(o)
     local n = o and tonumber(o.kills) or 1
-    return (n and n > 1) and math.min(math.floor(n), MAX_KILLS) or 1
+    return (n and n > 1) and math.min(math.floor(n), GK.MAX_KILLS) or 1
 end
 
 --- How many of them are got, and the hunters' tally { [hunter] = n }.
@@ -654,14 +677,14 @@ function GK.MaxKillsOn(key)
     end
     local f = GK.char and GK.char.foes and GK.char.foes[key]
     if f and (f.d or 0) > best then best, whom = f.d, LIB.Me() end
-    return math.min(best, MAX_KILLS), whom
+    return math.min(best, GK.MAX_KILLS), whom
 end
 
 -- Wanted PvP: the multi-kill bounty's own functions, in one table (the file is near Lua's 200 locals of its own)
-local Multi = {}
+local Pub = {}
 
 --- The hunters' tally as it travels: "Name:2,Name:1" - the killing blows each.
-function Multi.HitsText(o)
+function Pub.HitsText(o)
     if not o.hits then return "" end
     local parts = {}
     for who, n in pairs(o.hits) do parts[#parts + 1] = who .. ":" .. n end
@@ -680,7 +703,7 @@ local GROUP_MAX = 5                       -- the killing blow and four with them
 --- The kills' groups as they travel, alike ones counted: "Killer+Helper+Helper*2,Killer". Kept short: past
 --- GROUPS_ROOM letters, the last groups go without their helpers (the counts still say whose kill it was).
 local GROUPS_ROOM = 300
-function Multi.GroupsText(o)
+function Pub.GroupsText(o)
     local count, order = {}, {}
     for _, k in pairs(o.kl or {}) do
         local w = {}
@@ -702,7 +725,7 @@ function Multi.GroupsText(o)
 end
 
 --- The poster's groups, read: { { by, w = { helpers }, n } }, or nil.
-function Multi.ReadGroups(text)
+function Pub.ReadGroups(text)
     if type(text) ~= "string" or text == "" then return nil end
     local out = {}
     for part in text:gmatch("[^,]+") do
@@ -713,10 +736,10 @@ function Multi.ReadGroups(text)
             local key = GK.PlayerKey(GK.Clean(name, 64))
             if key and #list < GROUP_MAX then list[#list + 1] = key end
         end
-        if list[1] and n >= 1 and n <= MAX_KILLS then
+        if list[1] and n >= 1 and n <= GK.MAX_KILLS then
             out[#out + 1] = { by = list[1], w = { select(2, unpack(list)) }, n = n }
         end
-        if #out >= MAX_KILLS then break end
+        if #out >= GK.MAX_KILLS then break end
     end
     return #out > 0 and out or nil
 end
@@ -724,15 +747,15 @@ end
 
 --- One kill on a multi-kill order, by `killer` at `at`, with whoever was with them. False when it doesn't count:
 --- the order is closed or full, it was heard already, or the same killer's last counted kill on it was less than
---- HIT_GAP before. Then whether the order is fulfilled by it.
-function Multi.AddHit(o, killer, at, helpers)
+--- GK.HIT_GAP before. Then whether the order is fulfilled by it.
+function Pub.AddHit(o, killer, at, helpers)
     if o.state ~= "o" or type(killer) ~= "string" then return false end
     local need = GK.KillsFor(o)
     o.hits, o.hitAt, o.kl = o.hits or {}, o.hitAt or {}, o.kl or {}
     local id = killer .. "@" .. tostring(at)
     if o.kl[id] then return false end
     local last = o.hitAt[killer]
-    if last and math.abs(at - last) < HIT_GAP then return false end
+    if last and math.abs(at - last) < GK.HIT_GAP then return false end
     local got = GK.KillsGot(o)
     if got >= need then return false end
     local w = {}
@@ -749,7 +772,7 @@ end
 
 --- Our own kills on a multi-kill order, each as the F that told it, with who was with us: said again for a poster
 --- or a backer who was away, so their tally has them.
-function Multi.OurHitTexts(o)
+function Pub.OurHitTexts(o)
     local me, out = LIB.Me(), {}
     if not me then return out end
     for _, k in pairs(o.kl or {}) do
@@ -760,14 +783,14 @@ function Multi.OurHitTexts(o)
 end
 
 --- The poster's tally, joined to ours: each hunter's count is the larger of the two (a count only grows).
-function Multi.MergeHits(o, text)
+function Pub.MergeHits(o, text)
     if type(text) ~= "string" or text == "" then return end
     o.hits = o.hits or {}
     for part in text:gmatch("[^,]+") do
         local who, n = part:match("^(.-):(%d+)$")
         who = who and GK.PlayerKey(GK.Clean(who, 64))
         n = tonumber(n)
-        if who and n and n >= 1 and n <= MAX_KILLS and n > (o.hits[who] or 0) then o.hits[who] = n end
+        if who and n and n >= 1 and n <= GK.MAX_KILLS and n > (o.hits[who] or 0) then o.hits[who] = n end
     end
 end
 
@@ -882,10 +905,64 @@ local function AllPaid(o, payer)
     return true
 end
 
+--- When we first heard a payer say they paid (o.paidAt is the poster's whole, a number since before this).
+local function SaidPaid(o, payer)
+    o.saidPaid = o.saidPaid or {}
+    o.saidPaid[payer] = o.saidPaid[payer] or time()
+end
+
 local function MarkPaidTo(o, payer, hunter)
     o.paidTo = o.paidTo or {}
     o.paidTo[payer] = o.paidTo[payer] or {}
     o.paidTo[payer][hunter] = true
+    SaidPaid(o, payer)
+end
+
+-- ---------------------------------------------------------------------------
+-- The hunter's word (#18): what came to a hunter from each who owes them, r received or n not received (I). Y is
+-- the payer's word about themselves, and only the two of them saw the money, so every client decides from both:
+-- no Y after three days and no "received" stops the payer's new orders; Y with "not received" is a dispute, kept
+-- and never acted on (Daniel's table on #15, and the owner's notes, 2026-11-29).
+-- ---------------------------------------------------------------------------
+--- What a hunter said came from a payer of o: "r", "n", or nil for nothing yet.
+function GK.GotWord(o, payer, hunter)
+    local w = o.got and o.got[payer] and o.got[payer][hunter]
+    return w and w.s or nil
+end
+
+--- Keep a hunter's word. "Received" is never undone by a later "not received". True when it changed.
+local function SetGot(o, payer, hunter, s)
+    o.got = o.got or {}
+    o.got[payer] = o.got[payer] or {}
+    local w = o.got[payer][hunter]
+    if w and (w.s == s or w.s == "r") then return false end
+    o.got[payer][hunter] = { s = s, t = time() }
+    return true
+end
+
+--- A dispute: the payer said paid and the hunter not received. In the account's own saved table, never sent and
+--- never shown (Daniel: for reading by hand later), the oldest let go at MAX_DISPUTES.
+local function NoteDispute(o, payer, hunter)
+    if not (GK.db and GK.IsPaid(o, payer, hunter) and GK.GotWord(o, payer, hunter) == "n") then return end
+    GK.db.disputes = GK.db.disputes or {}
+    local d, key = GK.db.disputes, o.key .. "|" .. payer .. "|" .. hunter
+    if d[key] then return end
+    local n, oldest, oldestAt = 0, nil, math.huge
+    for k, v in pairs(d) do
+        n = n + 1
+        if (v.at or 0) < oldestAt then oldest, oldestAt = k, v.at or 0 end
+    end
+    if n >= MAX_DISPUTES and oldest then d[oldest] = nil end
+    local w = o.got[payer][hunter]
+    d[key] = { at = time(), order = o.key, target = o.n, payer = payer, hunter = hunter,
+        share = GK.Part(o, Given(o, payer), hunter), paidSaid = o.saidPaid and o.saidPaid[payer] or o.paidAt,
+        notSaid = w and w.t, guild = GK.char and GK.char.guild }
+end
+
+--- The hunter said received after all: the dispute ends, and says how.
+local function EndDispute(o, payer, hunter)
+    local d = GK.db and GK.db.disputes and GK.db.disputes[o.key .. "|" .. payer .. "|" .. hunter]
+    if d and not d.ended then d.ended, d.endedAt = "received", time() end
 end
 
 --- What a hunter has coming from an order: their part of everyone else's gold (their own stays theirs).
@@ -923,6 +1000,105 @@ function GK.Owed()
         return a.to < b.to
     end)
     return list
+end
+
+--- What others owe me for orders I got: { { o = order, share = copper, from = payer } }, the oldest first. A
+--- part I have said came (I r) is owed no more; one its payer says is paid still is, until it came.
+function GK.OwedToMe()
+    local me, list = LIB.Me(), {}
+    for _, o in pairs(GK.Store().orders) do
+        if o.doneBy and (o.state == "d" or o.state == "p") then
+            local function Due(payer, amount)
+                if payer == me or (amount or 0) <= 0 then return end
+                local part = GK.Part(o, amount, me)
+                if part > 0 and GK.GotWord(o, payer, me) ~= "r" then
+                    list[#list + 1] = { o = o, share = part, from = payer }
+                end
+            end
+            Due(o.by, o.reward)
+            for who, copper in pairs(o.pot or {}) do
+                if who ~= o.by then Due(who, copper) end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if (a.o.doneAt or 0) ~= (b.o.doneAt or 0) then return (a.o.doneAt or 0) < (b.o.doneAt or 0) end
+        return a.from < b.from
+    end)
+    return list
+end
+
+--- A payer's parts that lock them: owed past OWED_LOCK with no Y from them and no "received" from the hunter.
+--- Only what this client heard: an order it never heard got locks nobody. { { o, share, to } }, empty when free.
+function GK.Unpaid(payer, now)
+    now = now or time()
+    local list = {}
+    for _, o in pairs(GK.Store().orders) do
+        if o.state == "d" and o.doneBy and now - (o.doneAt or now) > OWED_LOCK then
+            local given = Given(o, payer)
+            if given > 0 then
+                for _, h in ipairs(GK.Hunters(o)) do
+                    local part = h ~= payer and GK.Part(o, given, h) or 0
+                    if part > 0 and not GK.IsPaid(o, payer, h) and GK.GotWord(o, payer, h) ~= "r" then
+                        list[#list + 1] = { o = o, share = part, to = h }
+                    end
+                end
+            end
+        end
+    end
+    return list
+end
+
+--- Say, as a hunter of o, what came from one who owes me: "r" received or "n" not received.
+function GK.SayGot(o, payer, s)
+    local me = LIB.Me()
+    if not me or (s ~= "r" and s ~= "n") or GK.Part(o, Given(o, payer), me) <= 0 then return end
+    if not SetGot(o, payer, me, s) then return end
+    Send(Msg("I", PROTO, o.by, o.id, payer, s))
+    if s == "n" then NoteDispute(o, payer, me) else EndDispute(o, payer, me) end
+    GK.Changed()
+end
+
+local function SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and GK.SameName(GK.Lower(a), GK.Lower(b))
+end
+
+--- Money a player gave me, by mail or in a trade (Mail.lua): it settles what they owe me, oldest first, and each
+--- part it covers is said received. What falls short of a whole part counts toward it (GK.char.gotCredit), as on
+--- the payer's side (GK.GaveMoney).
+function GK.GotMoney(from, copper)
+    copper = math.floor(tonumber(copper) or 0)
+    if type(from) ~= "string" or from == "" or copper <= 0 or not GK.char then return end
+    local parts = {}
+    for _, e in ipairs(GK.OwedToMe()) do
+        if SameName(e.from, from) then parts[#parts + 1] = e end
+    end
+    if #parts == 0 then return end
+    local key = parts[1].from
+    GK.char.gotCredit = GK.char.gotCredit or {}
+    local have = (GK.char.gotCredit[key] or 0) + copper
+    local i = 1
+    while parts[i] and have >= parts[i].share do
+        have = have - parts[i].share
+        GK.SayGot(parts[i].o, parts[i].from, "r")
+        i = i + 1
+    end
+    GK.char.gotCredit[key] = (parts[i] and have > 0) and have or nil
+end
+
+--- The mailbox read, a day or more after a payer said they paid, with nothing from them waiting in it and nothing
+--- come from them before (Mail.lua): not received. waiting(name) is true while a letter with money from that
+--- name is in the inbox. A day, since mail between accounts may take a while (the owner's notes on #15).
+function GK.InboxRead(waiting, now)
+    now = now or time()
+    local me = LIB.Me()
+    for _, e in ipairs(GK.OwedToMe()) do
+        local said = (e.o.saidPaid and e.o.saidPaid[e.from]) or (e.from == e.o.by and e.o.paidAt)
+        if GK.IsPaid(e.o, e.from, me) and said and now - said >= GK.DAY and not GK.GotWord(e.o, e.from, me)
+            and not waiting(e.from) then
+            GK.SayGot(e.o, e.from, "n")
+        end
+    end
 end
 
 --- My part of a fulfilled order is paid: to one hunter (to), or to every hunter. Each said with Y; all paid,
@@ -973,8 +1149,8 @@ local function OrderText(o)
     -- Wanted PvP: 18 kills it is for, 19 the hunters' tally (HitsText), 20 why so many ("Victim:3", GK.MaxKillsOn)
     local need = GK.KillsFor(o)
     return Msg("C", PROTO, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state, o.doneBy, o.note, o.auto,
-        rf, sx, need > 1 and need or nil, need > 1 and Multi.HitsText(o) or nil, need > 1 and o.proof or nil,
-        need > 1 and Multi.GroupsText(o) or nil)      -- 21: who got each kill together (GK.KillShares)
+        rf, sx, need > 1 and need or nil, need > 1 and Pub.HitsText(o) or nil, need > 1 and o.proof or nil,
+        need > 1 and Pub.GroupsText(o) or nil)      -- 21: who got each kill together (GK.KillShares)
 end
 
 local function SendOrder(o) Send(OrderText(o)) end
@@ -1067,23 +1243,22 @@ end
 -- A public kill order names a real player to the whole server. So that it is never a way to have strangers camp
 -- someone (the concern Grudgekeeper's author raised, 2026-11-29):
 --   * one open kill order per player: more gold goes into that one's pot
---   * a player whose kill order was fulfilled can't get a new one for a day (REST_FOR)
---   * no kill order on a player more than LOW_LEVEL levels below the poster - one above, at any gap, always
---   * a poster writes POST_PER_DAY new orders a day by hand, and AUTO_PER_DAY by their deaths
+--   * a player whose kill order was fulfilled can't get a new one for a day (Pub.REST_FOR)
+--   * no kill order on a player more than Pub.LOW_LEVEL levels below the poster - one above, at any gap, always
+--   * a poster writes Pub.POST_PER_DAY new orders a day by hand, and Pub.AUTO_PER_DAY by their deaths
 -- The poster's client refuses, and every other client drops a new order that breaks them (ApplyOrder), so a
 -- modified client gains nothing by skipping its own check. Plus each player's own Hide (GK.HideTarget).
-local REST_FOR = GK.DAY
-local LOW_LEVEL = 10
-local POST_PER_DAY, AUTO_PER_DAY = 3, 3
-GK.ORDER_REST_FOR, GK.ORDER_LOW_LEVEL, GK.ORDER_PER_DAY = REST_FOR, LOW_LEVEL, POST_PER_DAY
+-- In one table: the file is at Lua's 200 locals of its own.
+Pub.REST_FOR, Pub.LOW_LEVEL, Pub.POST_PER_DAY, Pub.AUTO_PER_DAY = GK.DAY, 10, 3, 3
+GK.ORDER_REST_FOR, GK.ORDER_LOW_LEVEL, GK.ORDER_PER_DAY = Pub.REST_FOR, Pub.LOW_LEVEL, Pub.POST_PER_DAY
 
---- Was a kill order on this player fulfilled within the last REST_FOR before `at`? The time it ends, or nil.
-local function Resting(s, key, guid, at)
+--- Was a kill order on this player fulfilled within the last Pub.REST_FOR before `at`? The time it ends, or nil.
+function Pub.Resting(s, key, guid, at)
     local until_
     for _, o in pairs(s.orders) do
         if (o.state == "d" or o.state == "p") and o.doneAt
             and ((guid and o.guid == guid) or GK.SameName(o.n, key)) then
-            local ends = o.doneAt + REST_FOR
+            local ends = o.doneAt + Pub.REST_FOR
             if ends > at and (not until_ or ends > until_) then until_ = ends end
         end
     end
@@ -1091,7 +1266,7 @@ local function Resting(s, key, guid, at)
 end
 
 --- How many kill orders this poster wrote in the day before `at`: by hand, and posted by their deaths.
-local function PostedToday(s, by, at)
+function Pub.PostedToday(s, by, at)
     local hand, auto = 0, 0
     for _, o in pairs(s.orders) do
         if o.by == by and o.t and at - o.t < GK.DAY and o.t <= at then
@@ -1102,40 +1277,39 @@ local function PostedToday(s, by, at)
 end
 
 --- Is the target too far below the poster? Only when both levels are known; -1 is "??", far above.
-local function TooLow(posterLevel, targetLevel)
+function Pub.TooLow(posterLevel, targetLevel)
     posterLevel, targetLevel = tonumber(posterLevel), tonumber(targetLevel)
     if not (posterLevel and targetLevel) or posterLevel < 1 or targetLevel < 1 then return false end
-    return posterLevel - targetLevel > LOW_LEVEL
+    return posterLevel - targetLevel > Pub.LOW_LEVEL
 end
 
 --- Why a new kill order on t may not be posted by `by` (at their level), or nil when it may. auto: posted by a death.
 function GK.OrderBlocked(by, level, t, auto, at)
     local s = GK.Store()
     at = at or time()
-    local ends = Resting(s, t.key, t.guid, at)
+    local ends = Pub.Resting(s, t.key, t.guid, at)
     if ends then
         return ("%s's last kill order was fulfilled less than a day ago. A new one can be posted %s."):format(
             GK.Show(t.key), date("at %H:%M", ends))
     end
-    if TooLow(level, t.l) then
+    if Pub.TooLow(level, t.l) then
         return ("%s is more than %d levels below you. Kill orders are for players your level or above."):format(
-            GK.Show(t.key), LOW_LEVEL)
+            GK.Show(t.key), Pub.LOW_LEVEL)
     end
-    local hand, autos = PostedToday(s, by, at)
-    if auto and autos >= AUTO_PER_DAY then return "Your deaths have posted enough kill orders today." end
-    if not auto and hand >= POST_PER_DAY then
-        return ("You have posted %d kill orders today. Tomorrow you can post more."):format(POST_PER_DAY)
+    local hand, autos = Pub.PostedToday(s, by, at)
+    if auto and autos >= Pub.AUTO_PER_DAY then return "Your deaths have posted enough kill orders today." end
+    if not auto and hand >= Pub.POST_PER_DAY then
+        return ("You have posted %d kill orders today. Tomorrow you can post more."):format(Pub.POST_PER_DAY)
     end
     return nil
 end
 
 --- Public: how a player has paid what they put on bounties, poster or backer, of what we kept (closed orders stay
 --- two to four weeks). On each fulfilled order they gave gold to, they owe each hunter but themselves a part
---- (GK.Part); it counts as paid when every part is, and as unpaid once PAY_GRACE has gone by without it - the time
+--- (GK.Part); it counts as paid when every part is, and as unpaid once GK.PAY_GRACE has gone by without it - the time
 --- it takes to mail it. Returns paid, owed (paid ones included), and every such order, the newest first:
 --- { o, amount, status = "paid" | "unpaid" | "due" (within the grace) | "theirs" (they got the target alone) }.
-local PAY_GRACE = 3 * GK.DAY
-GK.PAY_GRACE = PAY_GRACE
+GK.PAY_GRACE = 3 * GK.DAY
 function GK.PayRecord(who)
     local paid, owed, list, now = 0, 0, {}, time()
     for _, o in pairs(GK.Store().orders) do
@@ -1146,9 +1320,15 @@ function GK.PayRecord(who)
             local status
             if not others then
                 status = "theirs"
-            elseif AllPaid(o, who) then
+            elseif AllPaid(o, who) or (function()
+                -- or every hunter says it came (I, Grudgekeeper 1.15.0's word of what a hunter received)
+                for _, h in ipairs(GK.Hunters(o)) do
+                    if h ~= who and not GK.IsPaid(o, who, h) and GK.GotWord(o, who, h) ~= "r" then return false end
+                end
+                return true
+            end)() then
                 status, paid, owed = "paid", paid + 1, owed + 1
-            elseif now - (o.doneAt or now) > PAY_GRACE then
+            elseif now - (o.doneAt or now) > GK.PAY_GRACE then
                 status, owed = "unpaid", owed + 1
             else
                 status = "due"
@@ -1231,6 +1411,13 @@ function GK.PostOrder(t, reward, note, auto, kills)
     end
     if open >= MAX_OPEN_PER_POSTER then
         return nil, ("You have %d open kill orders already - withdraw one first."):format(open)
+    end
+    -- owed past three days with no word of paying: every client drops a new order of ours, so we don't send one (#18)
+    local owed = GK.Unpaid(me, now)
+    if #owed > 0 then
+        local e = owed[1]
+        return nil, ("You owe %s %s for the kill order on %s - pay it by mail or in a trade first."):format(
+            GK.Show(e.to), GK.MoneyText(e.share), GK.Show(e.o.n))
     end
     -- Public: the guards (above)
     local theirs = GK.OthersOrderOn(t.key, t.guid, me)
@@ -1513,12 +1700,12 @@ function GK.GotBy(o, first)
 end
 
 --- Wanted PvP: our kill on a multi-kill order counts one of its kills (AddHit), and fulfils it at the last.
-function Multi.FulfilKill(o, zone)
+function Pub.FulfilKill(o, zone)
     local me, at = LIB.Me(), time()
     -- who was with us: they share this kill's part, as on a one-kill order (GroupHelpers)
     local helpers = GroupHelpers()
     local each = math.floor(GK.KillValue(o, me) / (1 + #(helpers or {})))
-    local ok, done = Multi.AddHit(o, me, at, helpers)
+    local ok, done = Pub.AddHit(o, me, at, helpers)
     if not ok then return end
     Touched()
     local own = o.by == me
@@ -1540,7 +1727,7 @@ end
 --- Our kill fulfilled this order.
 function GK.Fulfil(o, zone)
     if o.state ~= "o" then return end
-    if GK.KillsFor(o) > 1 then return Multi.FulfilKill(o, zone) end
+    if GK.KillsFor(o) > 1 then return Pub.FulfilKill(o, zone) end
     local me = LIB.Me()
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", me, time(), zone
     o.doneHid = not GK.SharesPlace() or nil
@@ -1737,7 +1924,7 @@ end
 -- of them (slain) and deaths to them (wanted), each as its own client last counted it - so it reaches back as
 -- far as those do, from whenever we first learn which guild they are in. As Killed us, it is what this client
 -- heard: a guildie offline when a kill was made has it from their next one.
-local MAX_ENEMY_GUILDS = 400
+Pub.MAX_ENEMY_GUILDS = 400
 
 --- Room in a full table of enemies (enemyGuilds, slain, wanted): the one heard of longest ago goes (stamp, its
 --- time's field) - first one we have no kill or death with, and one of the guild on watch only when there is no
@@ -1771,7 +1958,7 @@ function GK.NoteEnemyGuild(key, guild)
         e.g, e.t = guild, now
         return
     end
-    if Count(map) >= MAX_ENEMY_GUILDS then GK.MakeRoom(map, "t") end
+    if Count(map) >= Pub.MAX_ENEMY_GUILDS then GK.MakeRoom(map, "t") end
     map[key] = { g = guild, t = now }
 end
 
@@ -2036,8 +2223,10 @@ local function OnForget(sender, f)
     if key then ForgetIn(sender, key) end
 end
 
---- Grudges' Killed us: who killed us, how often, and whom.
---- at: when the death was (a death said again at a login), false for a count with no death behind it (V); nil: now.
+--- Grudges' Killed us: who killed us, how often, and whom. at: when the death was, for one said again at login
+--- (G), never later than now; false for a count with no death behind it (V); nil for a death as it happened.
+--- Stamped "now", two guildies' deaths from the morning and ours tonight were three in two hours, and a kill
+--- order posted itself for a rampage that never was (SnoopDoggyBag on CurseForge, 2026-11-29).
 function GK.NoteWanted(victim, key, c, r, l, times, at)
     if not (victim and key) then return end
     local wanted = GK.Store().wanted
@@ -2049,16 +2238,27 @@ function GK.NoteWanted(victim, key, c, r, l, times, at)
     end
     w.c, w.r, w.l = c or w.c, r or w.r, l or w.l
     local now = time()
-    w.last = now
+    local when = now
+    if at == false then
+        when = nil
+    elseif at ~= nil then
+        when = math.min(tonumber(at) or now, now)
+    end
+    if when then
+        w.last = math.max(w.last or 0, when)
+    elseif not w.last then
+        w.last = now                                -- a count alone, of someone new: kept as before
+    end
     if w.victims[victim] or Count(w.victims) < MAX_VICTIMS then w.victims[victim] = times end
-    -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first; only
-    -- the last two hours are ever asked about, so nothing older is kept.
-    -- Wanted PvP: a death said again at a login keeps its own time. Stamped "now", old deaths heard at
-    -- login counted as the last two hours' and could post a rampage order that never happened.
-    if at == false then return end
+    if not when then return end
+    -- Each death heard is one more: when, and whom. Flat pairs, victim then time, oldest first - one said again
+    -- goes in by its time, as the cap drops from the front; only the last two hours are ever asked about, so
+    -- nothing older is kept.
     local recent = w.recent or {}
-    recent[#recent + 1] = victim
-    recent[#recent + 1] = math.min(tonumber(at) or now, now)
+    local i = #recent + 1
+    while i > 1 and (tonumber(recent[i - 1]) or 0) > when do i = i - 2 end
+    table.insert(recent, i, when)
+    table.insert(recent, i, victim)
     w.recent = recent
     GK.PruneRecent(w, now)
 end
@@ -2132,7 +2332,7 @@ local heard = {}
 
 -- [order key] = GetTime() we last said again that our kill fulfilled it (ApplyOrder)
 local resaid = {}
-local RESAY_GAP = 60
+Pub.RESAY_GAP = 60
 
 --- Money owed is the one kind of news that also goes in chat: what we owe on the order, to each hunter.
 local function Owing(o)
@@ -2297,19 +2497,93 @@ function GK.StoreOwnRow(text)
     if me and type(text) == "string" then OnBoard(me, Split(text)) end
 end
 
+-- The parts of our own row that guildies passed back (R), by mark and by who passed it, in memory only. A part
+-- another PC of ours made joins our record only as far as two guildies say it: one guildie's R could add 10 000 000
+-- points to our own record, and our next B told the whole guild (the validation audit's H1, 2026-11-28). True
+-- copies of one part differ only in age, so what two say is the older of two true ones, and a newer one joins
+-- once a second guildie has it too. A part only one guildie online has waits for another login.
+local vouch = {}                -- [mark] = { [sender] = part }
+local MAX_VOUCHERS = 20         -- guildies heard on one part
+
+--- The most at least two of `copies` say of a field: the second largest. nil with fewer than two.
+local function SecondMost(copies, field)
+    local a, b
+    for _, x in ipairs(copies) do
+        local v = x[field] or 0
+        if not a or v > a then
+            a, b = v, a
+        elseif not b or v > b then
+            b = v
+        end
+    end
+    return b
+end
+
+--- A part as far as two guildies say it, or nil: each number the most two say, this week's numbers from the
+--- latest week two copies are of.
+local function Vouched(by)
+    local copies = {}
+    for _, x in pairs(by) do copies[#copies + 1] = x end
+    if #copies < 2 then return nil end
+    local out, u, weeks = {}, 0, {}
+    for _, f in ipairs(PART_NUMS) do out[f] = SecondMost(copies, f) end
+    for _, x in ipairs(copies) do
+        if x.u then u = u + 1 end
+        if x.w then weeks[x.w] = (weeks[x.w] or 0) + 1 end
+    end
+    out.u = u >= 2 or nil
+    for w, n in pairs(weeks) do
+        if n >= 2 and (not out.w or w > out.w) then out.w = w end
+    end
+    if out.w then
+        local same = {}
+        for _, x in ipairs(copies) do
+            if x.w == out.w then same[#same + 1] = x end
+        end
+        for _, f in ipairs(WEEK_NUMS) do out[f] = SecondMost(same, f) end
+    end
+    return out
+end
+
+--- Our own row's parts as `sender` passed them back: each as far as two guildies now say it (Vouched), or nil.
+local function VouchFor(sender, parts)
+    local out
+    for id, x in pairs(parts) do
+        local by = vouch[id]
+        if not by and Count(vouch) < MAX_PARTS * 2 then
+            by = {}
+            vouch[id] = by
+        end
+        if by and (by[sender] or Count(by) < MAX_VOUCHERS) then
+            by[sender] = x
+            local v = Vouched(by)
+            if v then
+                out = out or {}
+                out[id] = v
+            end
+        end
+    end
+    return out
+end
+
 --- A guildie's row, passed on by another while they are away (R). Only a row we have none of: never over
 --- what we have, which is the guildie's own word or a copy as good. When it was last heard of its owner
 --- comes with it, so a row passed round and round still leaves the board after BOARD_STALE.
---- Our own row, passed back to us after we asked: what our other PCs made joins our record (GK.MergeMine).
+--- Our own row, passed back to us after we asked: what our other PCs made joins our record (GK.MergeMine), as
+--- far as two guildies say it (VouchFor).
 local function OnRelayedBoard(sender, f)
     local who = GuildieKey(GK.Clean(f[3], 64))
     if not who or who == sender then return end
     heard["r:" .. who] = GetTime()
     if LIB.IsMyStoredName(who) then
         local parts = ReadParts(f[24])
+        parts = parts and VouchFor(sender, parts)
         if parts and GK.MergeMine(parts) then GK.SendBoard() end
         return
     end
+    -- the name this character had before a rename: its score is ours now, and a guildie who still keeps its row
+    -- would put it back on our board (#35)
+    if GK.IsRenamedFrom and GK.IsRenamedFrom(who) then return end
     heard["b:" .. who] = GetTime()
     if GK.Store().board[who] then return end
     local r = ApplyBoard(who, f, 1)
@@ -2421,6 +2695,8 @@ local function ApplyOrder(by, f, base, relayed)
                 if x.by == by and x.state == "o" then open = open + 1 end
             end
             if open >= MAX_OPEN_PER_POSTER then return end
+            -- a poster who has owed a bounty past three days with no word of paying posts nothing new (#18)
+            if #GK.Unpaid(by, now) > 0 then return end
             if s.shut and s.shut[key] then return end     -- closed, and let go since: never open again
             -- Public: a new order that breaks the guards is dropped here too (GK.OrderBlocked). Read when it was
             -- posted, so an order a relay brings late is judged by its own time; the poster's level from their row.
@@ -2428,18 +2704,18 @@ local function ApplyOrder(by, f, base, relayed)
             local row = s.board[by]
             local target = { key = name, guid = Field(8), l = GK.ValidLevel(Field(7)) }
             local auto = Field(15) == "r" or Field(15) == "c"
-            local hand, autos = PostedToday(s, by, at)
+            local hand, autos = Pub.PostedToday(s, by, at)
             -- Wanted PvP: a multi-kill order for more than the target did to the victim it names, as far as we know
             local kills = Int(Field(18), 2, 1000)
-            local tooMany = kills and kills > MAX_KILLS
+            local tooMany = kills and kills > GK.MAX_KILLS
             local proofWho, proofN = (Field(20) or ""):match("^(.-):(%d+)$")
             if kills and not tooMany then
                 local w = s.wanted[name]
                 local known = w and proofWho and tonumber(w.victims[GK.PlayerKey(proofWho) or proofWho])
                 if not proofN or tonumber(proofN) < kills or (known and known < kills) then tooMany = true end
             end
-            if tooMany or Resting(s, name, target.guid, at) or TooLow(row and row.l, target.l)
-                or (auto and autos >= AUTO_PER_DAY) or (not auto and hand >= POST_PER_DAY) then
+            if tooMany or Pub.Resting(s, name, target.guid, at) or Pub.TooLow(row and row.l, target.l)
+                or (auto and autos >= Pub.AUTO_PER_DAY) or (not auto and hand >= Pub.POST_PER_DAY) then
                 return
             end
             if not OpenRoom(s) then return end
@@ -2462,7 +2738,7 @@ local function ApplyOrder(by, f, base, relayed)
         -- has since edited by hand arrives without it, and is an ordinary order from then on.
         o.auto = (Field(15) == "r" or Field(15) == "c") and Field(15) or nil
         -- Wanted PvP: how many kills (18) and why so many (20); an older client sends neither, a one-kill order
-        local kills = Int(Field(18), 2, MAX_KILLS)
+        local kills = Int(Field(18), 2, GK.MAX_KILLS)
         o.kills = (not o.auto) and kills or nil
         o.proof = o.kills and GK.Clean(Field(20), 80) or nil
     end
@@ -2478,16 +2754,17 @@ local function ApplyOrder(by, f, base, relayed)
                 if who and LIB.IsMyStoredName(GK.PlayerKey(GK.Clean(who, 64)) or "") then theirHits = tonumber(n) or 0 end
             end
         end
-        Multi.MergeHits(o, tally)
+        Pub.MergeHits(o, tally)
         if (o.hits and o.hits[LIB.Me()] or 0) < before then o.hits[LIB.Me()] = before end
-        o.kg = Multi.ReadGroups(Field(21)) or o.kg       -- who got each kill together, for kills we missed
+        o.kg = Pub.ReadGroups(Field(21)) or o.kg       -- who got each kill together, for kills we missed
     elseif relayed and GK.KillsFor(o) > 1 then
-        Multi.MergeHits(o, Field(19))
-        o.kg = o.kg or Multi.ReadGroups(Field(21))
+        Pub.MergeHits(o, Field(19))
+        o.kg = o.kg or Pub.ReadGroups(Field(21))
     end
     local was = o.state
     -- Never backwards: an "open" from a poster who hasn't heard of the kill yet doesn't reopen it.
     if STATES[state] >= STATES[was] then o.state = state end
+    if was ~= "p" and o.state == "p" then SaidPaid(o, by) end        -- the poster's word that the whole is paid
     -- the poster says who was first, in their spelling of them (GK.LocalKey makes it ours); a relay
     -- only when we had nobody
     local doneBy = GK.LocalKey(GK.Clean(Field(13), 64))
@@ -2503,7 +2780,7 @@ local function ApplyOrder(by, f, base, relayed)
     if not relayed and state == "o" and o.state == "d" and o.doneBy == LIB.Me() and o.by ~= o.doneBy
         and GK.KillsFor(o) == 1 then
         local last = resaid[o.key]
-        if not last or GetTime() - last > RESAY_GAP then
+        if not last or GetTime() - last > Pub.RESAY_GAP then
             resaid[o.key] = GetTime()
             Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)))
         end
@@ -2511,9 +2788,9 @@ local function ApplyOrder(by, f, base, relayed)
     -- Wanted PvP: the poster's tally on a multi-kill order lacks kills of ours: say them again, once a minute at most
     if not relayed and GK.KillsFor(o) > 1 and o.by ~= LIB.Me() and o.hits and (o.hits[LIB.Me()] or 0) > (theirHits or 0) then
         local last = resaid[o.key]
-        if not last or GetTime() - last > RESAY_GAP then
+        if not last or GetTime() - last > Pub.RESAY_GAP then
             resaid[o.key] = GetTime()
-            for _, text in ipairs(Multi.OurHitTexts(o)) do Send(text) end
+            for _, text in ipairs(Pub.OurHitTexts(o)) do Send(text) end
         end
     end
     if fresh and o.state == "o" then
@@ -2549,16 +2826,19 @@ local function OrderNamed(poster, id)
     local o = orders[poster .. "#" .. id]
     if o then return o end
     local ours = GK.LocalKey(poster, function(k) return orders[k .. "#" .. id] ~= nil end)
+    -- no key for that name at all (a poster written "-"): no order, not a Lua error on every such message
+    -- (the validation audit's H16, 2026-11-28)
+    if not ours then return nil end
     return orders[ours .. "#" .. id]
 end
 
 --- Wanted PvP: a kill of someone's on a multi-kill order (F with its time, field 7).
-function Multi.OnFulfilKill(sender, o, f)
+function Pub.OnFulfilKill(sender, o, f)
     local now = time()
     local at = math.min(Int(f[7], 0, 2 ^ 31) or now, now)
     local helpers = ReadHelpers(f[6], sender)           -- who was with them: they share this kill
     local each = math.floor(GK.KillValue(o, sender) / (1 + #(helpers or {})))
-    local ok, done = Multi.AddHit(o, sender, at, helpers)
+    local ok, done = Pub.AddHit(o, sender, at, helpers)
     if not ok then return end
     Touched()
     if done then o.doneZone = GK.Clean(f[5], 40) end
@@ -2592,7 +2872,7 @@ end
 local function OnFulfil(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
     if not o or o.state ~= "o" then return end      -- the first one we hear of wins
-    if GK.KillsFor(o) > 1 then return Multi.OnFulfilKill(sender, o, f) end
+    if GK.KillsFor(o) > 1 then return Pub.OnFulfilKill(sender, o, f) end
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", sender, time(), GK.Clean(f[5], 40)
     o.helpers = ReadHelpers(f[6], sender)
     Touched()
@@ -2669,12 +2949,27 @@ local function OnSharePaid(sender, f)
             o.paid = o.paid or {}
             o.paid[sender] = true
         end
+        NoteDispute(o, sender, hunter)                -- the hunter had said not received
     else
         if sender == o.by or (o.paid and o.paid[sender]) then return end
         o.paid = o.paid or {}
         o.paid[sender] = true
+        SaidPaid(o, sender)
+        for _, h in ipairs(GK.Hunters(o)) do NoteDispute(o, sender, h) end
     end
     GK.Changed()
+end
+
+--- I: a hunter's word on what came to them from one who owes them (#18). Only a hunter's own word, about a payer
+--- whose part is theirs.
+local function OnGot(sender, f)
+    local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
+    local payer = GuildieKey(GK.Clean(f[5], 64))
+    local s = f[6]
+    if not (o and o.doneBy and payer) or (s ~= "r" and s ~= "n") or payer == sender then return end
+    if GK.Part(o, Given(o, payer), sender) <= 0 then return end
+    if not SetGot(o, payer, sender, s) then return end
+    if s == "n" then NoteDispute(o, payer, sender) else EndDispute(o, payer, sender) end
 end
 
 local function OnSighting(sender, f)
@@ -2708,7 +3003,7 @@ end
 -- answer could run past that before - its tail was lost. Two a second is twenty in ten, with room left
 -- for a kill or a death, which still go out at once.
 local PACE = 0.5               -- seconds between two messages of an answer
-local MAX_PACED = 120
+Pub.MAX_PACED = 120
 local RELAY_ORDERS, RELAY_SHARES, RELAY_ROWS = 30, 30, 25
 local RELAY_ORDERS_FEW = 60      -- where only a few of us pass them on (GK.GuildOnline), each more
 local RELAY_CLOSED = 2 * GK.DAY  -- a closed order is passed on this long, so an open copy elsewhere closes
@@ -2730,7 +3025,7 @@ end
 
 --- Send what make() returns, in turn, PACE apart; make() returns nil for what is no longer worth it.
 local function Paced(make)
-    if #paced >= MAX_PACED then return end
+    if #paced >= Pub.MAX_PACED then return end
     paced[#paced + 1] = make
     if not pacing then
         pacing = true
@@ -2921,7 +3216,7 @@ local function OnCaughtUp(sender, f)
     GK.NoteEnemyGuild(name, f[10])
     local times = Int(f[11], 1, 1e6)
     if times and kind == "K" then RaiseSlain(sender, name, c, r, l, times) end
-    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times, t) end
+    if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times, t) end   -- at its own time
     FeedCaughtUp({ t = t, who = sender, kind = kind, n = name, c = c, l = l, z = GK.Clean(f[8], 40),
         p = kind == "K" and Int(f[12], 0, 100) or nil, late = true })
 end
@@ -2935,7 +3230,7 @@ local function OnTotals(sender, f)
     GK.NoteEnemyGuild(name, guild)
     local k, d = Int(f[8], 0, 1e6), Int(f[9], 0, 1e6)
     if k and k > 0 then RaiseSlain(sender, name, c, r, l, k) end
-    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d, false) end
+    if d and d > 0 then RaiseWanted(sender, name, c, r, l, d, false) end   -- a count: no death, no time
 end
 
 --- Ours, for the guildies who asked since our last answer: our kills and deaths since the earliest of them was
@@ -3000,7 +3295,7 @@ local function SayOwn(atLogin)
             if GK.KillsFor(o) > 1 then
                 -- Wanted PvP: our kills on a multi-kill order of someone else's, each again (OurHitTexts)
                 if o.by ~= me and o.hits and (o.hits[me] or 0) > 0 then
-                    for _, text in ipairs(Multi.OurHitTexts(o)) do Paced(function() return text end) end
+                    for _, text in ipairs(Pub.OurHitTexts(o)) do Paced(function() return text end) end
                 end
             elseif o.doneBy == me and o.by ~= me and o.state == "d" then
                 Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)) or nil end)
@@ -3021,9 +3316,15 @@ local function SayOwn(atLogin)
                     Paced(function() return Msg("Y", PROTO, o.by, o.id, h) end)
                 end
             end
+            -- what came to us from each who owes us, as a hunter: said again like a Y, so a guildie who was away
+            -- when we said it doesn't stop an honest payer's orders (#18)
+            for payer, byHunter in pairs(o.got or {}) do
+                local w = byHunter[me]
+                if w then Paced(function() return Msg("I", PROTO, o.by, o.id, payer, w.s) end) end
+            end
         end
     end
-    -- what we say for others last, so a full queue (MAX_PACED) never drops one of our orders for it
+    -- what we say for others last, so a full queue (Pub.MAX_PACED) never drops one of our orders for it
     if not atLogin then
         SayMissed()                                     -- what the guildies who asked missed of ours
     elseif type(missedSince) ~= "number" or now - missedSince > LOGIN_GAP then   -- the saved file is data
@@ -3158,7 +3459,7 @@ end
 
 local HANDLERS = { B = OnBoard, Q = OnAsk, K = OnKill, H = OnAssist, D = OnDeath, C = OnOrder, F = OnFulfil,
     S = OnSighting, T = OnPot, Y = OnSharePaid, O = OnRelayedOrder, P = OnRelayedPot, R = OnRelayedBoard,
-    U = OnForget, G = OnCaughtUp, V = OnTotals }
+    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot }
 
 local function OnMessage(_, text, dist, sender)
     if dist ~= "CHANNEL" or type(text) ~= "string" or #text > 600 or not GK.char then return end
@@ -3217,6 +3518,10 @@ function GK.Sweep()
     end
     -- the deaths kept for the automatic orders: two hours at most, then nothing
     for _, w in pairs(s.wanted) do GK.PruneRecent(w, now) end
+    -- disputes are kept a month (#18)
+    for k, d in pairs(GK.db and GK.db.disputes or {}) do
+        if type(d) ~= "table" or now - (d.at or 0) > KEEP_DISPUTES then GK.db.disputes[k] = nil end
+    end
     GK.PruneSeen()
     GK.Changed()
 end

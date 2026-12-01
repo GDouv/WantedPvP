@@ -44,8 +44,8 @@ CurseForge app does all of this by itself.
 
 ## Code
 
-The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it; the next ones are this
-project's, so every change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list,
+The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it, and Grudgekeeper 1.15.0 is merged in as
+published too; the other commits are this project's, so every change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list,
 old-version notice), the fair-play rules in `Core/Guild.lua`, the data takeover in `Core/Core.lua`, and
 `_OldData/GrudgekeeperPublic` (the data-only folder). See [CHANGELOG.md](CHANGELOG.md).
 

@@ -45,6 +45,19 @@ local fightStart = time()
 -- ended FIGHT_GRACE before still counts as the one we died in.
 local inFight, fightEndedAt, diedInFight = false, nil, false
 local FIGHT_GRACE = 5
+-- Our pet's names, [name] = GetTime() it last went by it. The meter is read once the fight is over, and by then
+-- the pet may be dead or sent away: asked only then, a hunter whose pet did all the work did none ("last assist:
+-- someone outside your group got <them> but the meter shows no damage from you", a player on CurseForge after a
+-- pet kill, 2026-11-28; VERIFY.md). Kept PET_FOR, about the fights the meter is asked about (LOOK_BACK).
+local petNames = {}
+local PET_FOR = 600
+
+local function NotePet()
+    if not UnitExists("pet") then return end
+    local name = UnitName("pet")
+    if Secret(name) or type(name) ~= "string" or name == "" then return end
+    petNames[name] = GetTime()
+end
 
 function GK.LastDeathDebug() return lastDeath end
 function GK.LastAssistDebug() return lastAssist end
@@ -216,15 +229,21 @@ end
 --- The names the meter may give our own rows: "First Surname" as it writes us ("Critical Mango",
 --- /wpvp debug meter, 2026-11-11), and the first name alone. UnitName gives the two apart on Forever
 --- (DECISIONS.md, 2026-09-26): matching on its first value alone, as the PR did, never found us. And our
---- pet's name, for a row the meter marks as a pet's. nil when we can't tell who we are.
+--- pets' names, now and from the last PET_FOR (NotePet). nil when we can't tell who we are.
 local function OurNames()
     local first, surname = UnitName("player")
     if Secret(first) or type(first) ~= "string" or first == "" then return nil end
     local names = { [first] = true }
     if not Secret(surname) and type(surname) == "string" and surname ~= "" then names[first .. " " .. surname] = true end
-    local pet = UnitExists("pet") and UnitName("pet") or nil
-    return names, (not Secret(pet) and type(pet) == "string" and pet ~= "") and pet or nil
+    NotePet()
+    local pets, now = {}, GetTime()
+    for name, at in pairs(petNames) do
+        if now - at > PET_FOR then petNames[name] = nil else pets[name] = true end
+    end
+    return names, pets
 end
+
+local function Text(s) return type(s) == "string" and not Secret(s) and s or nil end
 
 --- The rows of who hit one enemy in one fight, by the meter call given; nil when it won't say.
 local function Rows(call, ...)
@@ -233,14 +252,20 @@ local function Rows(call, ...)
     return src.combatSpells
 end
 
---- What our rows add up to.
-local function Ours(rows, names, pet)
+--- What our rows add up to: ours by unitName, or our pet's. Blizzard's meter writes a pet's row with the pet in
+--- creatureName ("special formatting for pets", DamageMeterEntry.lua's spell entry) and a unit in unitName;
+--- not seen in the game which unit that is. Its owner's name is ours already. The pet's own name counts with
+--- or without isPet (that row came to nothing for the player above), and the pet in creatureName counts
+--- when the row names no unit; under another player's name it is that player's pet, however it is called.
+local function Ours(rows, names, pets)
     local total = 0
     for _, sp in ipairs(rows) do
         local d = type(sp) == "table" and sp.combatSpellDetails
-        local who, amount = type(d) == "table" and d.unitName, type(sp) == "table" and sp.totalAmount
-        if type(who) == "string" and not Secret(who) and type(amount) == "number" and not Secret(amount)
-            and (names[who] or (pet and who == pet and not Secret(d.isPet) and d.isPet == true)) then
+        local who = type(d) == "table" and Text(d.unitName) or nil
+        local creature = type(sp) == "table" and Text(sp.creatureName) or nil
+        local amount = type(sp) == "table" and sp.totalAmount
+        if who and type(amount) == "number" and not Secret(amount)
+            and (names[who] or pets[who] or (who == "" and creature and pets[creature])) then
             total = total + amount
         end
     end
@@ -256,10 +281,10 @@ local function OurDamage(guid)
     local types, sessions = Enum and Enum.DamageMeterType, Enum and Enum.DamageMeterSessionType
     if type(meter) ~= "table" or not meter.GetCombatSessionSourceFromType
         or not (types and types.EnemyDamageTaken and sessions) then return false end
-    local names, pet = OurNames()
+    local names, pets = OurNames()
     if not names then return nil end
     local rows = Rows(meter.GetCombatSessionSourceFromType, sessions.Current, types.EnemyDamageTaken, guid)
-    local total = rows and Ours(rows, names, pet) or nil
+    local total = rows and Ours(rows, names, pets) or nil
     if (total or 0) > 0 or not (meter.GetAvailableCombatSessions and meter.GetCombatSessionSourceFromID) then
         return total
     end
@@ -274,7 +299,7 @@ local function OurDamage(guid)
     for i = 1, math.min(#ids, LOOK_BACK) do
         local r = Rows(meter.GetCombatSessionSourceFromID, ids[i], types.EnemyDamageTaken, guid)
         if r then
-            local t = Ours(r, names, pet)
+            local t = Ours(r, names, pets)
             if t > 0 then return t end
             total = total or 0
         end
@@ -653,6 +678,7 @@ end
 function GK.OnUnitDied(guid)
     if Secret(guid) or type(guid) ~= "string" or not guid:find("^Player%-") or Mine(guid) then return end
     if not GK.InWorld() or pending[guid] then return end
+    NotePet()
     C_Timer.After(DIED_WAIT, function()
         local now = GetTime()
         for g, at in pairs(settled) do
@@ -682,7 +708,9 @@ function GK.StartKills()
     end)
     LIB.On("PLAYER_REGEN_DISABLED", function()
         fightStart, inFight = time(), true
+        NotePet()
     end)
+    LIB.On("UNIT_PET", function(unit) if unit == "player" then NotePet() end end)
     LIB.On("CHAT_MSG_SYSTEM", function(text)
         if type(text) ~= "string" or Secret(text) then return end
         local id = text:match("|Hdeath:(%d+)|h")

@@ -1,5 +1,22 @@
 # Changelog
 
+## Wanted PvP 2.2.0 (based on Grudgekeeper 1.15.0)
+
+Grudgekeeper 1.15.0 by vebjorn, merged in. What it brings, as Wanted PvP has it:
+- **Pay what you owe before you post again.** Owe a bounty for three days after the kill, with no word of paying, and you can't post new kill orders until it is paid; every other client drops a new order of yours meanwhile. A hunter can say the gold came or didn't (a dispute stops nobody), and a hunter's "it came" counts as paid in a player's pay record.
+- **Harder to cheat a score.** A player's addon could add points to someone else's score by passing it back with made-up numbers; what you made on another PC now counts once two players have passed it back.
+- **Kill orders: All, Mine and Done.** Done lists the kill orders got in the last week, with who got them, where and when. The Bounties view is gone: orders with gold lead the list.
+- **News: All and Mine** at the top, in place of the Only mine box.
+- **Karma: Shame and Kudos in one tab.** The You tab sits beside it.
+- **No Shame or Kudos on an enemy** in the right-click menu.
+- **Your pet's damage counts** for an assist.
+- **A renamed character keeps its score, grudges and Death Note.** Renamed before: /wpvp renamed Old Name.
+- **Post a kill order shows the orders already up** on your target, so you add gold rather than post twice.
+- **Names in Cyrillic, Korean and Chinese show** on splashes and toasts; Skyborne have their face.
+- **The near-target bubble's click is no longer lost**, and no hidden click is left in a fight.
+- **Old votes on notes count again. The targeting warning is marked BETA. Empty pages say how long it has been quiet.**
+- Wanted PvP's own: a multi-kill bounty shows its hunters on the Done card.
+
 ## Wanted PvP 2.1.1
 
 - **A bounty for several kills is shared by the group, kill by kill.** As on a one-kill order, the group members with the killing blow share that kill's part: 3 gold for 3 kills, Bob and Kari together for the first, Bob alone for the second, Ann and you for the third, pays Bob 1g 50s and Kari, Ann and you 50s each. The order's card, the letter and the News say who got which ("Bob x2, Ann x1, Kari (helped 1)"), and a kill's toast says "by Bob and 1 more - 50s each".
@@ -93,6 +110,28 @@
 - **/pgrudge ignore <name>** drops a player's messages and what they shared; /pgrudge unignore, /pgrudge ignored.
 - A sender is held to 30 messages per 10 seconds per prefix; rows passed on by someone are taken away when you ignore them.
 
+## 1.15.0
+
+- **Thank you, Snupy.** Snupy (twitch.tv/snupy) showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and his feedback has made it better. A grudge kept is a grudge shared, and so is a thank you.
+- **Kill orders: Guild, Mine, Done.** Guild is every open order, as All was. Bounties is gone: orders with gold already lead the list, above a line. Done lists the kill orders the guild got in the last week, with who got them, where and when, and a click shows the bounty, how many helped, the order and who put gold in it. It takes the place of the News's Kill orders view. By dakristia.
+- **News: Guild and Mine.** The News's Only mine box is two views at the top now, as on Kill orders: Guild is everything your guild did, Mine the lines you are in.
+- **Shame and Kudos are one tab: Karma.** The two lists stay apart: Shame and Kudos are the two views at the top of the page, each with its own button and players, and a card opened from elsewhere finds its row in either. The ledger has one tab fewer. `/grudge notes` opens Karma on Shame and `/grudge kudos` on Kudos.
+- **You sits by Karma.** The You tab moved to the right end of the row, beside Karma, apart from the enemy's pages.
+- **No Shame or Kudos on an enemy.** Right-clicking an enemy's name in chat, or their target in a unit frame addon that opens the same menu, showed Put on Shame, Give kudos and the profile, which are for players on your side. Now an enemy gets none of them there. Grudgekeeper tells an enemy by their target, by who wrote the chat line, or by a fight or a race it has seen.
+- **No more false rampage orders after login.** Deaths a guildie passed on when you logged in counted as if they had just happened, so your next death to the same enemy could post an automatic kill order for "Killed X, Y and Z in two hours" that never happened. They now count at the time they happened, and a guildie's total against an enemy is no longer counted as a new death at all. Where a guildie's death to them was heard, Killed us shows when it happened. Reported by SnoopDoggyBag.
+- **Your pet's damage counts.** An enemy player only your pet had hurt could give you nothing when they died, not even an assist, and the same once the pet had died before the fight was over. Now it should count as an assist. A pet's row in the game's damage meter has not been seen in a real fight yet, so tell us on CurseForge if it doesn't. Reported on CurseForge.
+- **The bubble's click is no longer lost.** The bubble over the letter that says a kill order target is near went away the moment you pressed the mouse button, and the game targets when you let go. It now stays until you let go.
+- **No hidden click left in a fight.** When the letter went away during a fight, the bubble went with it, but the spot you click could not, and a click there could clear your target. The bubble now stays over it until the fight ends, and both go then.
+- **Names in Cyrillic, Korean and Chinese show on splashes and toasts.** They were drawn as nothing there.
+- **Skyborne have their face** on letters and cards, where they had their class crest.
+- **Harder to cheat your score.** One guildie's addon could add any number of points to your own score by passing your score back to you with numbers it made up. What you made on another PC now counts once two guildies have passed it back, so after you play on a second PC it may wait until two of them are online. A part from another PC with more points than its kills and assists could earn is never counted.
+- **Old votes on notes count again.** Votes on notes from before names lost their realm (2026-11-20) were filed under the old name and left out: they did not count toward a note's score, and your own did not show as yours. At your next login they are filed under the name alone, with each player's newest vote kept. Reported by dakristia.
+- **Pay your bounties before you post again.** A guildie who has owed a bounty for three days with no word of paying can't post new kill orders until they pay or say they have: guildies on this version leave them out, and trying to post says whom to pay. Your addon now sees what a guildie owes you come in, when you take it from a letter or get it in a trade, and tells the guild. A day after they say they paid, with nothing from them in your mailbox, it says the money didn't come. When one side says paid and the other says it never came, that is kept as a dispute and stops nobody.
+- **The targeting warning is marked as in beta.** "A Death Note enemy targets me" under Settings, Warnings carries a BETA tag, and its help starts with "In beta.": it rests on an enemy's nameplate, which has not been seen working in the game yet.
+- **A renamed character keeps its score.** After a rename Grudgekeeper started the character from zero and kept listing the old name as another player. Now it knows the character by its GUID, which a rename keeps: at the first login under the new name, the old score, grudges and Death Note come along, added to whatever the new name has earned since, and the old name is gone from your own lists, also when a guildie passes it back. A character renamed before this version can bring its old name over with `/grudge renamed Old Name`, if the old name played on 1.14.0 or later: it says what it will bring over, and the same command again within a minute goes ahead. The log of your kills and your letters stay behind, and guildies see the old name until it goes stale. Reported by Ozzarious.
+- **Post a kill order finds the orders already up.** They are listed at the top, under your target, with their seal and gold, so you add to one rather than post it twice. A part of a name is no longer a row of its own: typing "pøl" could show a row "Pøl" wearing the gold on Pølse Hans. Only a whole name, first name and surname, is offered as you wrote it, and whoever's name has what you typed in it shows as before. The same goes for the Death Note, Shame and Kudos.
+- **Nicer empty pages.** A page with nothing on it, when you have been away a while or have no guild, looks better and says how long it has been quiet.
+- **Coming next: the public board.** Your grudges are about to go beyond your guild: kill orders and a weekly leaderboard shared with players on your side, off until you turn it on. It is being tested now, and comes in the next version.
 
 ## 1.14.0
 

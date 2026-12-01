@@ -42,24 +42,28 @@ end
 --- Entries an earlier build of this branch saved as "Name-Realm" for this character are folded into the name
 --- key, so the roster has one entry per character: "Rydd også bort en gammel oppføring med samme navn når kopien
 --- skrives" (the owner, 2026-11-27). Removal notes and the Death Note merge mark move with them.
-local function FoldOldKeys(key)
+--- One character's account keys from k to key: the roster entry goes, its removal notes, Death Note merge mark and
+--- place as the first character move. For a key folded into the name, and for a rename (GK.TakeOverRenamed).
+local function MoveEntryKeys(k, key)
     local db = GK.db
-    local prefix = key .. "-"
-    for k in pairs(db.alts) do
-        if type(k) == "string" and k ~= key and k:sub(1, #prefix) == prefix then
-            db.alts[k] = nil
-            local old, new = db.altRemoved[k], db.altRemoved[key]
-            if type(old) == "table" then
-                if type(new) ~= "table" then new = {}; db.altRemoved[key] = new end
-                for foeKey, at in pairs(old) do
-                    if (tonumber(at) or 0) > (tonumber(new[foeKey]) or 0) then new[foeKey] = at end
-                end
-            end
-            db.altRemoved[k] = nil
-            if db.altJoined[key] == nil then db.altJoined[key] = db.altJoined[k] end
-            db.altJoined[k] = nil
-            if db.altFirst == k then db.altFirst = key end
+    db.alts[k] = nil
+    local old, new = db.altRemoved[k], db.altRemoved[key]
+    if type(old) == "table" then
+        if type(new) ~= "table" then new = {}; db.altRemoved[key] = new end
+        for foeKey, at in pairs(old) do
+            if (tonumber(at) or 0) > (tonumber(new[foeKey]) or 0) then new[foeKey] = at end
         end
+    end
+    db.altRemoved[k] = nil
+    if db.altJoined[key] == nil then db.altJoined[key] = db.altJoined[k] end
+    db.altJoined[k] = nil
+    if db.altFirst == k then db.altFirst = key end
+end
+
+local function FoldOldKeys(key)
+    local prefix = key .. "-"
+    for k in pairs(GK.db.alts) do
+        if type(k) == "string" and k ~= key and k:sub(1, #prefix) == prefix then MoveEntryKeys(k, key) end
     end
 end
 
@@ -80,6 +84,25 @@ local function CopyOfFoes(foes)
     return copy
 end
 
+--- This character's GUID: the same through a rename, as WoW keeps it (not seen on Forever). Nil while secret.
+local function MyGuid()
+    local g = UnitGUID and UnitGUID("player")
+    if type(g) ~= "string" or Secret(g) or g == "" then return nil end
+    return g
+end
+
+-- The record's numbers a rename brings along: not the log or the letters, which only this character's file holds.
+local SCORE_FIELDS = { "points", "kills", "deaths", "assists", "streak", "bestStreak", "done", "won" }
+
+--- A copy of a record's score, the week with it.
+local function ScoreOf(c)
+    local s = {}
+    for _, field in ipairs(SCORE_FIELDS) do s[field] = tonumber(c[field]) or 0 end
+    local w = c.week
+    if type(w) == "table" then s.week = { id = w.id, p = w.p, k = w.k, d = w.d, a = w.a } end
+    return s
+end
+
 --- Rebuild this character's roster entry and its copy of the grudges. The first entry the roster ever gets
 --- is remembered as the first character the account saw (altFirst: saved, but the nudge no longer reads it). Not in the test panel's mode.
 function GK.WriteAltCopy()
@@ -95,6 +118,9 @@ function GK.WriteAltCopy()
         alts[key] = entry
     end
     entry.name, entry.realm, entry.side = name, realm, side
+    -- who the character is, whatever it is called, and its score: what a rename needs (GK.TakeOverRenamed, #25)
+    entry.guid = MyGuid() or entry.guid
+    entry.score = ScoreOf(GK.char)
     entry.copy = CopyOfFoes(GK.char.foes)
     -- The Death Note list too (the owner's call, 2026-11-27), so Share on an alt can bring it in at once.
     -- Always this character's own list, never the shared one.
@@ -142,15 +168,188 @@ function GK.ApplyAltRemovals()
     GK.db.altRemoved[key] = nil
 end
 
+-- ---------------------------------------------------------------------------
+-- A rename (#25). The record is this character's own saved file, which the game keeps in a folder named after the
+-- character, so a renamed character starts at zero and its old name stays in the account data as if it were
+-- somebody else's ("it has my old profile listed and my new character name isnt earning anything", a player on
+-- CurseForge, 2026-11-29). The GUID stays through a rename: a name with no entry, whose GUID another entry has,
+-- was that one.
+-- ---------------------------------------------------------------------------
+--- Whether a record holds nothing yet, as a renamed character's does.
+local function EmptyRecord(c)
+    return (tonumber(c.points) or 0) == 0 and (tonumber(c.kills) or 0) == 0 and (tonumber(c.deaths) or 0) == 0
+        and (tonumber(c.assists) or 0) == 0 and next(c.foes or {}) == nil
+end
+
+--- The old name's own row on a guild board this account keeps (GK.StoreOwnRow wrote it as that name played): its
+--- score as last played, the fullest where there are several. For a rename from before entries kept a score.
+local function RowScore(oldKey)
+    local best
+    for _, g in pairs(GK.db.guilds or {}) do
+        local r = type(g) == "table" and type(g.board) == "table" and g.board[oldKey]
+        if type(r) == "table" and (not best or (r.p or 0) > (best.p or 0)) then best = r end
+    end
+    if not best then return nil end
+    return { points = best.p, kills = best.k, deaths = best.d, assists = best.a, streak = best.st,
+        bestStreak = best.bs, done = best.od, won = best.ow,
+        week = best.wid and { id = best.wid, p = best.wp, k = best.wk, d = best.wd, a = best.wa } or nil }
+end
+
+--- Whether this record is the old name's own saved file, copied over by hand: the way round a rename before #25's
+--- fix. A grudge row with a time the same to the second as the old name's copy says so; with no grudges to go by,
+--- a score at least as big as the old one. A record the new name played itself is neither, and is added to.
+local function CopiedByHand(c, e, s)
+    local copy = type(e.copy) == "table" and e.copy or {}
+    for key, row in pairs(copy) do
+        local have = type(c.foes) == "table" and c.foes[key]
+        if type(have) == "table" and type(row) == "table" then
+            for _, field in ipairs(TIME_FIELDS) do
+                if (tonumber(row[field]) or 0) > 0 and have[field] == row[field] then return true end
+            end
+        end
+    end
+    if next(copy) ~= nil then return false end
+    return s ~= nil and (tonumber(c.points) or 0) >= (tonumber(s.points) or 0)
+        and (tonumber(c.kills) or 0) >= (tonumber(s.kills) or 0)
+end
+
+local ADDED_FIELDS = { "points", "kills", "deaths", "assists", "done", "won" }
+
+--- The renamed character's record and grudges grow by the old name's. An empty record takes the old score whole; a
+--- record the new name has played adds it, since one is from before the rename and the other from after: the
+--- counts add up, the best streak is the better of the two, the streak running is the new name's, and this week's
+--- numbers add up when both are this week's. A grudge met under both names adds its counts and keeps the later
+--- times. The record keeps its own copy of the old file as it is (CopiedByHand). The Death Notes join.
+local function AddRenamed(c, e, s)
+    local brought = false
+    if EmptyRecord(c) then
+        if s then
+            brought = true
+            for _, field in ipairs(SCORE_FIELDS) do c[field] = tonumber(s[field]) or 0 end
+            local w = s.week
+            if type(w) == "table" and w.id then
+                c.week = { id = w.id, p = tonumber(w.p) or 0, k = tonumber(w.k) or 0, d = tonumber(w.d) or 0,
+                    a = tonumber(w.a) or 0 }
+            end
+            c.u = true            -- a score from before this PC's mark, as GK.ClaimPC marks an old record
+        end
+    elseif CopiedByHand(c, e, s) then
+        return true          -- it is here already
+    elseif s then
+        brought = true
+        for _, field in ipairs(ADDED_FIELDS) do c[field] = (tonumber(c[field]) or 0) + (tonumber(s[field]) or 0) end
+        c.bestStreak = math.max(tonumber(c.bestStreak) or 0, tonumber(s.bestStreak) or 0)
+        local w, cw = s.week, c.week
+        if type(w) == "table" and type(cw) == "table" and w.id and w.id == cw.id then
+            for _, field in ipairs({ "p", "k", "d", "a" }) do
+                cw[field] = (tonumber(cw[field]) or 0) + (tonumber(w[field]) or 0)
+            end
+        end
+        c.u = true
+    end
+    c.foes = type(c.foes) == "table" and c.foes or {}
+    for key, row in pairs(type(e.copy) == "table" and e.copy or {}) do
+        if type(row) == "table" then
+            brought = true
+            local have = c.foes[key]
+            if type(have) ~= "table" then
+                c.foes[key] = CopyRow(row)
+            else
+                for _, field in ipairs({ "k", "d", "a" }) do
+                    have[field] = (tonumber(have[field]) or 0) + (tonumber(row[field]) or 0)
+                end
+                for _, field in ipairs(TIME_FIELDS) do
+                    if (tonumber(row[field]) or 0) > (tonumber(have[field]) or 0) then have[field] = row[field] end
+                end
+            end
+        end
+    end
+    if type(e.tracked) == "table" then
+        c.tracked = type(c.tracked) == "table" and c.tracked or {}
+        for key, t in pairs(e.tracked) do
+            if type(t) == "table" and c.tracked[key] == nil then
+                brought = true
+                local copy = {}
+                for f, v in pairs(t) do copy[f] = v end
+                c.tracked[key] = copy
+            end
+        end
+    end
+    return brought
+end
+
+--- A name this account took over (TakeOverRenamed) for as long as a guildie's board may still hold its row: a relay
+--- of it is not taken back (#35). After that the name is free again, and a new player may have it.
+function GK.IsRenamedFrom(key)
+    local list = GK.db and GK.db.renamedFrom
+    local at = type(list) == "table" and tonumber(list[key])
+    if not at then return false end
+    if time() - at > 60 * GK.DAY then
+        list[key] = nil
+        return false
+    end
+    return true
+end
+
+--- This character was oldKey before a rename. Its record and grudges grow by the old name's, and its Death Note by
+--- the old one's (AddRenamed); the old entry and the old name's rows on the guild boards go, so it is no longer
+--- listed as somebody else. True and whether anything came over, or false and why.
+--- sure: asked twice (Core.lua's /grudge renamed). With no GUID to go by - an entry from before 1.15.0 kept none - the
+--- old name may be another character of this account that has not logged in since, so the first ask answers "confirm"
+--- and what would come over, and only the second does it: a slip of the keys must not move one character onto another
+--- (the owner's question, 2026-12-01: "kan man ikke skrive hvilken som helst karakter?").
+function GK.TakeOverRenamed(oldKey, sure)
+    if not (GK.db and GK.char) then return false, "Wanted PvP hasn't loaded yet." end
+    local me = GK.MyAltKey()
+    if not me then return false, "the game hasn't said who you are yet." end
+    if oldKey == me then return false, "that is this character's own name." end
+    local e = type(oldKey) == "string" and GK.db.alts[oldKey]
+    if type(e) ~= "table" then return false, "no character on this account was called that." end
+    local side = MySide()
+    if e.side and side and e.side ~= side then return false, "that was a character of the other side." end
+    local guid = MyGuid()
+    if e.guid and guid and e.guid ~= guid then return false, "that was another character, not this one." end
+    local s = (type(e.score) == "table" and e.score) or RowScore(oldKey)
+    if not (e.guid and guid) and not sure then return false, "confirm", s end
+    local brought = AddRenamed(GK.char, e, s)
+    GK.db.renamedFrom = type(GK.db.renamedFrom) == "table" and GK.db.renamedFrom or {}
+    GK.db.renamedFrom[oldKey] = time()
+    for _, g in pairs(GK.db.guilds or {}) do
+        if type(g) == "table" and type(g.board) == "table" then g.board[oldKey] = nil end
+    end
+    MoveEntryKeys(oldKey, me)
+    GK.WriteAltCopy()
+    GK.Changed()
+    return true, brought
+end
+
+--- The entry this character had under another name: one whose GUID is ours. Also when our new name has an entry of
+--- its own already, from playing before this version: a GUID is the character's alone, and the rename keeps it (#35).
+local function RenamedFrom()
+    local me, guid = GK.MyAltKey(), MyGuid()
+    if not (me and guid) then return nil end
+    for key, e in pairs(GK.db.alts) do
+        if key ~= me and type(e) == "table" and e.guid == guid then return key end
+    end
+    return nil
+end
+
 local listening = false
 
 --- Start: removals first (D4: before anything else touches the grudges), then the copy, then keep it fresh.
+--- Fresh at logout: only another character reads this one's copy, from the saved file, which the game writes
+--- after PLAYER_LOGOUT (a /reload too); this character reads its own grudges live (GK.AltGrudges("me")). Kept
+--- fresh on every change, the copy of every grudge was built again after each burst of guild messages, up to
+--- five times a second at login, about 100 KB each time in a big guild (the review, 2026-11-29).
 function GK.StartAlts()
+    -- renamed since the last login: the old name's record and keys first, so what follows sees one character
+    local from = not GK.testMode and GK.db and GK.db.alts and RenamedFrom()
+    if from then GK.TakeOverRenamed(from) end
     GK.ApplyAltRemovals()
     GK.WriteAltCopy()
     if not listening then
         listening = true
-        LIB.Listen("WANTEDPVP_CHANGED", GK.WriteAltCopy)
+        LIB.On("PLAYER_LOGOUT", GK.WriteAltCopy)
     end
 end
 
