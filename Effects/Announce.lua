@@ -122,11 +122,9 @@ for _, fire in pairs(FIRE) do MAX_EMBERS = math.max(MAX_EMBERS, fire.embers) end
 -- spree_flames.tga is a sheet of a looping flame: its numbers are GK.FxKit.FLAMES (Effects.lua)
 local SHINE_START, SHINE_TIME, SHINE_WIDTH = 0.35, 0.6, 60
 
---- A dark outline on a line of text, so it reads over snow and sunlit sand as well as at night.
-local function Outline(fs)
-    local file, size = fs:GetFont()
-    if file then fs:SetFont(file, size, "OUTLINE") end
-end
+--- A dark outline on a line of text, so it reads over snow and sunlit sand as well as at night - in every
+--- alphabet a name is written in (GK.Outline).
+local function Outline(fs) GK.Outline(fs) end
 
 -- A soft dark band behind a splash's and a toast's line (Media/fx_band), as wide as its words and a little more:
 -- white words on snow or sunlit sand were hard to read, and on the bare world they looked flat ("jeg føler teksten

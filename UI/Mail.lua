@@ -27,6 +27,11 @@ local mailOpen      -- the mailbox is open, in the game's window or another addo
 local frameHooked   -- the game's window: Update when it shows or hides (no field of ours on Blizzard's frame)
 local trade         -- { who, before, give, get, closedAt }: the trade open now, or the one just closed
 local hooked
+-- Money coming to us (#18): what each letter with money held when the inbox was last read, by its place, for a take
+-- that a post-hook reads after the game emptied it; and the last take, so one letter taken twice counts once.
+local inbox = {}    -- [index] = { from, money }
+local lastTake      -- { index, from, money, at }
+local TAKE_AGAIN = 5        -- seconds in which a second take of the same letter is the same money
 
 local function Ink(fs, colour, size) GK.Ink(fs, colour, GK.TEXT_FONT, size) end
 
@@ -265,10 +270,65 @@ local function TradeDone()
         trade = nil
         return
     end
-    if t.give > 0 and GetMoney() == t.before - t.give + t.get then
+    if (t.give > 0 or t.get > 0) and GetMoney() == t.before - t.give + t.get then
         trade = nil
-        GK.GaveMoney(t.who, t.give)
+        if t.give > 0 then GK.GaveMoney(t.who, t.give) end
+        if t.get > 0 then GK.GotMoney(t.who, t.get) end      -- theirs to us: what they owe us, as hunters (#18)
     end
+end
+
+-- ---------------------------------------------------------------------------
+-- Money come to us by mail (#18): a hunter's addon says when what a guildie owes them arrived, and that it did not
+-- a day after they said they paid. Read from the inbox, not from what anyone says.
+-- ---------------------------------------------------------------------------
+--- One letter with money and no C.O.D. (a C.O.D. asks money of us): from whom, and how much. nil for any other.
+local function Letter(index)
+    if not GetInboxHeaderInfo then return nil end
+    local _, _, sender, _, money, cod = GetInboxHeaderInfo(index)
+    local from = type(sender) == "string" and sender ~= "" and GK.PlayerKey(sender) or nil
+    if from and type(money) == "number" and money > 0 and (tonumber(cod) or 0) == 0 then return from, money end
+    return nil
+end
+
+--- The inbox as the game has it now. Then whoever owes us and said they paid a day ago, with nothing from them
+--- waiting here: not received (GK.InboxRead). Not while the game shows only part of a full inbox.
+local function InboxSeen()
+    if not (mailOpen and GetInboxNumItems) then return end
+    wipe(inbox)
+    local shown, total = GetInboxNumItems()
+    shown = tonumber(shown) or 0
+    local waiting = {}
+    for i = 1, shown do
+        local from, money = Letter(i)
+        if from then
+            inbox[i] = { from = from, money = money }
+            waiting[#waiting + 1] = from
+        end
+    end
+    if (tonumber(total) or shown) > shown then return end
+    GK.InboxRead(function(name)
+        for _, w in ipairs(waiting) do
+            if Same(w, name) then return true end
+        end
+        return false
+    end)
+end
+
+--- Money taken out of a letter, from any window (the game's, TSM's, a mail addon's), read after the game's own
+--- function: the letter may say 0 by then, and the inbox as last read says what it held.
+local function OnTake(index)
+    local i = tonumber(index)
+    if not i then return end
+    local from, money = Letter(i)
+    if not from and inbox[i] then from, money = inbox[i].from, inbox[i].money end
+    inbox[i] = nil
+    if not from then return end
+    local last = lastTake
+    if last and last.index == i and last.from == from and last.money == money and GetTime() - last.at < TAKE_AGAIN then
+        return
+    end
+    lastTake = { index = i, from = from, money = money, at = GetTime() }
+    GK.GotMoney(from, money)
 end
 
 function GK.StartMail()
@@ -278,6 +338,9 @@ function GK.StartMail()
         if not hooked and SendMail and SetSendMailMoney then
             hooksecurefunc("SetSendMailMoney", OnMoneySet)
             hooksecurefunc("SendMail", OnSend)
+            -- money taken out of a letter: Take Money, and Open All's loot of a whole letter (#18)
+            if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", OnTake) end
+            if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", OnTake) end
             hooked = true
         end
         -- the game's window shown or hidden while the mailbox is open (TSM's switch): the card goes with it
@@ -302,6 +365,7 @@ function GK.StartMail()
         if s and GetTime() - s.at <= SEND_WINDOW then GK.GaveMoney(s.to, s.copper) end
     end)
     LIB.On("MAIL_FAILED", function() sending = nil end)
+    LIB.On("MAIL_INBOX_UPDATE", InboxSeen)
     LIB.On("SECURE_TRANSFER_CANCEL", function() sending = nil end)
 
     LIB.On("TRADE_SHOW", function()

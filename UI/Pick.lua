@@ -117,6 +117,18 @@ local function Suggestions(kind)
     if target then
         Add(target, GK.Describe(target.l, target.c, target.r), "Your target")
     end
+    -- the kill orders already up, to add to rather than post twice, as the owner asked on 2026-11-23 (in our notes'
+    -- words, not theirs). Biggest bounty first; the seal and the gold stand at the row's right (RowMark).
+    if kind == "order" and GK.OpenOrders then
+        local open = GK.OpenOrders()
+        for i = 1, math.min(#open, 30) do
+            local o = open[i]
+            if type(o.n) == "string" then
+                Add({ key = o.n, guid = o.guid, c = o.c, r = o.r, rf = o.rf, sx = o.sx, l = o.l },
+                    "already up: add to it", "Open kill orders")
+            end
+        end
+    end
     if not k.enemy then
         local now, left = {}, {}
         local cut = time() - LEFT_FOR
@@ -240,9 +252,11 @@ function GK.PickRows(kind, text)
     table.sort(more, function(a, b) return a.t.key < b.t.key end)
     if #more > 0 then out[#out + 1] = { section = "Known" } end
     for i = 1, math.min(#more, 20) do out[#out + 1] = more[i] end
-    -- the name as typed: first when nobody matches (Enter takes it), last when someone does - "gaer" is
-    -- more likely the start of Gaerd Balle than a player called Gaer
+    -- the name as typed: first when nobody matches (Enter takes it), last when someone does. Only a whole name,
+    -- first name and surname, as the owner asked on 2026-11-23: a part is nobody. "pøl" would make a row "Pøl" that
+    -- wore Pølse Hans's gold (GK.OrderOn matches a lone first name); now Pølse Hans shows, and no "Pøl".
     local typed = GK.TypedName(text)
+    if typed and not typed:find(" ", 1, true) then typed = nil end
     if typed and not have[typed] and not LIB.IsMyStoredName(typed)
         and not (KINDS[kind].enemy and LIB.roster and LIB.roster[typed]) then
         table.insert(out, next(have) and #out + 1 or 1, { t = { key = typed }, why = "as you wrote it", typed = true })

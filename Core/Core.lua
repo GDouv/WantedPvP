@@ -483,17 +483,29 @@ function GK.TitleKey(title)
     return (tostring(title or ""):lower():gsub("[^%a]+", "_"))
 end
 
---- The week we're in, named by the time of the next weekly reset to the hour, so every client in
---- the guild names it the same. A client that can't say when the reset is counts weeks from 1970.
-function GK.WeekId()
-    local now = time()
+--- How long until the weekly reset, or nil where the client can't say.
+local function SecondsToReset()
     local get = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset
     local ok, secs = false, nil
     if get then ok, secs = pcall(get) end
-    if ok and type(secs) == "number" and secs > 0 and not Secret(secs) then
-        return math.floor((now + secs) / 3600 + 0.5)
-    end
+    if ok and type(secs) == "number" and secs > 0 and not Secret(secs) then return secs end
+    return nil
+end
+
+--- The week we're in, named by the time of the next weekly reset to the hour, so every client in
+--- the guild names it the same. A client that can't say when the reset is counts weeks from 1970.
+function GK.WeekId()
+    local now, secs = time(), SecondsToReset()
+    if secs then return math.floor((now + secs) / 3600 + 0.5) end
     return math.floor(now / (7 * GK.DAY))
+end
+
+--- When this week began: a week before the next reset, or where the count of weeks from 1970 starts it. What the
+--- ledger's quiet page counts the guild's week from (Window.lua, GuildWeek).
+function GK.WeekStart()
+    local now, secs = time(), SecondsToReset()
+    if secs then return now + secs - 7 * GK.DAY end
+    return math.floor(now / (7 * GK.DAY)) * 7 * GK.DAY
 end
 
 --- This character's score this week, started over when the reset has passed.
@@ -631,6 +643,7 @@ end
 -- 2: the keys a relay wrote with an empty realm (GK.NoEmptyRealm), 2026-11-20
 -- 3: the guild's store kept under "Guild-" while the client named no realm (Forever's 1.60.1.71037, 2026-11-20)
 -- 4: every player by name alone, "First Last" (GK.Lib, 2026-11-20)
+-- 5: the votes on notes, which 4 left with their realm (dakristia's issue #12, 2026-11-29)
 
 local function MaxInto(into, from)
     for who, n in pairs(from or {}) do
@@ -888,6 +901,32 @@ local function PlainNames(t, field, depth, copies)
     end
 end
 
+--- v5: one player's votes on notes by name alone. v4 never looked inside them (KEYED has no votes), so a vote
+--- from before 2026-11-20 stayed under "Name-Realm#id", its voter under "Name-Realm": counted beside the same
+--- player's newer vote, and your own old vote not shown as yours (dakristia's issue #12, read from a saved file).
+--- A voter kept under two spellings keeps the newer vote; a vote on one's own note goes, as Put.Vote takes none.
+local function PlainVotes(p)
+    local out = {}
+    for gk, group in pairs(p.votes) do
+        local author, id
+        if type(gk) == "string" then author, id = gk:match("^(.*)#([^#]*)$") end
+        author = author and GK.PlayerKey(author)
+        if author and type(group) == "table" then
+            local ngk = author .. "#" .. id
+            local into = out[ngk] or {}
+            for voter, rec in pairs(group) do
+                local nv = type(voter) == "string" and GK.PlayerKey(voter) or nil
+                if nv and nv ~= author and type(rec) == "table" then
+                    local have = into[nv]
+                    if not have or (tonumber(rec.ts) or 0) > (tonumber(have.ts) or 0) then into[nv] = rec end
+                end
+            end
+            if next(into) then out[ngk] = into end
+        end
+    end
+    p.votes = out
+end
+
 function GK.RekeyStores()
     -- the guild's first (v2): the letters below need to know which orders were copies of another
     local mergedOrders = {}
@@ -1003,6 +1042,15 @@ function GK.RekeyStores()
         wipe(GK.char.letters)
         for i, L in ipairs(keep) do GK.char.letters[i] = L end
         GK.char.keys = 4
+    end
+    -- v5: the votes on notes by name alone, in every guild's store (they are the account's, not a character's)
+    if (GK.db.keys or 0) < 5 then
+        for _, g in pairs(GK.db.guilds) do
+            for _, p in pairs(type(g) == "table" and type(g.people) == "table" and g.people or {}) do
+                if type(p) == "table" and type(p.votes) == "table" then PlainVotes(p) end
+            end
+        end
+        GK.db.keys = 5
     end
 end
 
@@ -1658,10 +1706,12 @@ local function Help()
     print("  /grudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
     print("  /grudge options  - open the settings")
     print("  /grudge guild  - officers: track an enemy guild by its name")
+    print("  /grudge renamed <old name>  - this character was renamed: bring its old record and grudges over")
 end
 
 SLASH_GRUDGEKEEPER1 = "/grudge"
 SLASH_GRUDGEKEEPER2 = "/grudgekeeper"
+local renamedAsked             -- /grudge renamed's first ask, where Alts.lua wants it twice: { key, at = GetTime() }
 SlashCmdList.GRUDGEKEEPER = function(msg)
     local cmd = strtrim((msg or ""):lower())
     if cmd == "" then
@@ -1669,7 +1719,7 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
     elseif cmd == "orders" or cmd == "hitlist" then
         GK.OpenWindow(1)
     elseif cmd == "board" or cmd == "leaderboard" then
-        GK.OpenWindow(2)
+        GK.OpenLedgerView("Leaderboard", "board")
     elseif cmd == "post" then
         GK.PostOnTarget()
     elseif cmd == "letters" or cmd == "read" then
@@ -1694,11 +1744,41 @@ SlashCmdList.GRUDGEKEEPER = function(msg)
         -- Not "watch": that is the Shame list's word (NotesUI.lua)
         if GK.CanWatchGuild() then GK.OpenPicker("guild")
         else print(TAG .. ": only an officer or the guild master can track a guild.") end
+    elseif cmd == "renamed" or cmd:match("^renamed ") then
+        -- a character renamed before its GUID was kept: its old name's record by hand (Alts.lua, #25)
+        local old = strtrim(strtrim(msg or ""):sub(8))
+        local key = old ~= "" and GK.PlayerKey(old) or nil
+        if not key then
+            print(TAG .. ": write the character's old name after it: /grudge renamed Old Name")
+        else
+            -- the same name again within a minute is the yes, where Alts.lua asks for one
+            local sure = renamedAsked ~= nil and renamedAsked.key == key and GetTime() - renamedAsked.at <= 60
+            renamedAsked = nil
+            local ok, why, s = GK.TakeOverRenamed(key, sure)
+            if not ok and why == "confirm" then
+                renamedAsked = { key = key, at = GetTime() }
+                s = type(s) == "table" and s or {}
+                print(("%s: this adds %s's record (%d points, %d kills) and grudges to this character, and the old name "
+                    .. "leaves your lists. Type the same again within a minute to go ahead."):format(TAG, GK.Show(key),
+                    tonumber(s.points) or 0, tonumber(s.kills) or 0))
+            elseif ok and why then
+                if GK.SendBoard then GK.SendBoard() end
+                print(("%s: %s's record and grudges are this character's now."):format(TAG, GK.Show(key)))
+            elseif ok then
+                -- nothing was kept of the old name to bring over: say so rather than claim it came (#35)
+                print(("%s: nothing of %s's was kept to bring over; the old name is gone from your lists."):format(TAG,
+                    GK.Show(key)))
+            else
+                print(("%s: couldn't bring %s over - %s"):format(TAG, old, why or ""))
+            end
+        end
     elseif cmd == "owe" or cmd:match("^owe ") then
         -- the test panel's debt to a name and money you give, written in full at a mailbox (Debug.lua)
         if GK.TestOwe then GK.TestOwe(strtrim(msg or ""):sub(4)) else Help() end
     elseif cmd == "newer" and GK.TestNewer then
         GK.TestNewer()                -- a guildie with a newer Grudgekeeper, its line in chat (Debug.lua)
+    elseif cmd == "debug public" and GK.PublicProbe then
+        GK.PublicProbe()              -- the public board's checks one player can make alone (Debug.lua, #14)
     elseif cmd == "debug meter" then
         GK.MeterProbe()               -- the game's damage meter after a fight (Kills.lua)
     elseif cmd == "debug" then
@@ -1840,6 +1920,14 @@ function GK.SetFont(fs, file, size, flags)
     flags = flags or ""
     local family = Family(file, size, flags)
     if family then fs:SetFontObject(family) else fs:SetFont(file, size, flags) end
+end
+
+--- The same text with a dark outline, in a family as GK.SetFont makes one. SetFont with the face GetFont gives
+--- back put the line in that one Latin file, so a name in Cyrillic, Korean or Chinese on a splash or a toast was
+--- drawn as nothing (the review, 2026-11-29).
+function GK.Outline(fs)
+    local file, size = fs:GetFont()
+    if type(file) == "string" and type(size) == "number" then GK.SetFont(fs, file, size, "OUTLINE") end
 end
 
 --- Lower case for the letters names are written in: a to z, the Latin-1 letters (Ø to ø) and Cyrillic (Ж
@@ -2148,9 +2236,9 @@ LIB.On("PLAYER_LOGIN", function()
     GK.StartLetters(fresh)
     GK.StartMail()
     GK.StartSocial()
-    -- GuildTab.lua came in an update: the game reads the list of files when it starts, so a /reload
-    -- after an update has the new Core.lua and not the new file. Without it there is no tab until the
-    -- game is started again - and everything after this line still starts.
+    -- GuildTab.lua came in an update. A /reload loads a file new to the TOC (checked on Forever,
+    -- 2026-11-27), so this guard is only a safety net: if the file is ever missing, there is no tab,
+    -- and everything after this line still starts.
     if GK.StartGuildTab then GK.StartGuildTab() end
     GK.StartProfiles()
     GK.StartInspect()

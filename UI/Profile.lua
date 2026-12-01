@@ -563,7 +563,7 @@ function GK.RecordCard(key, unit)
     if not me and r.t and time() - r.t > QUIET_FOR then
         lines[#lines + 1] = ("Last heard from %s."):format(GK.Ago(r.t))
     end
-    d.buttons[1] = { "Leaderboard", function() GK.OpenWindow(2) end }
+    d.buttons[1] = { "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end }
     return d
 end
 
@@ -920,6 +920,8 @@ local function OnFriendlyMenu(_, root, ctx)
     if not (GK.db and GK.char and GK.MenuLine("menuProfile")) then return end
     local key, unit = GK.MenuKey(ctx)
     if not key then return end
+    -- an enemy in a friendly menu (a name in chat, an addon's unit frame) has no profile to share (NotesUI.lua, MenuEnemy)
+    if GK.MenuEnemy and GK.MenuEnemy(ctx, { key = key }) then return end
     AddLine(root, LABEL, function()
         GK.ShowProfile(FriendSpec(key, unit))
         GK.AskProfile(key)

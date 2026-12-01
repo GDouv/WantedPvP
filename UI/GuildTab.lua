@@ -460,7 +460,7 @@ local function BuildYou()
     SubHead(p, 9, -186, w, "LATELY")
     you.news = {}
     for i = 1, NEWS do
-        local row = ClickRow(p, NEWS_H, function() GK.OpenLedgerPage("News") end)
+        local row = ClickRow(p, NEWS_H, function() GK.OpenLedgerView("News") end)   -- on Guild, as the tab lists
         row:SetPoint("TOPLEFT", 9, -203 - (i - 1) * NEWS_H)
         row:SetWidth(w)
         row.when = Text(row, GK.FADED, GK.TEXT_FONT, 10, "RIGHT")
@@ -715,7 +715,8 @@ local function Build()
     view.open = GK.MakeButton(view, 130, 22)
     view.open:SetPoint("TOPRIGHT", -10, -13)
     view.open:SetText("Open the ledger")
-    view.open:SetScript("OnClick", function() GK.OpenWindow(2) end)
+    -- the leaderboard, as it opened before Leaderboard and News became one Guild tab (#16)
+    view.open:SetScript("OnClick", function() GK.OpenLedgerView("Leaderboard", "board") end)
     view.resets = Text(view, GK.FADED, GK.TEXT_FONT, 11, "RIGHT")
     view.resets:SetPoint("RIGHT", view.open, "LEFT", -12, 0)
 

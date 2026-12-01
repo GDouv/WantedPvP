@@ -281,7 +281,7 @@ end
 -- of its own. Someone who skipped a release gets each letter they missed, oldest first: 1.5.0's came the
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0" }
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -293,7 +293,7 @@ local NEWS_WORDS = {
         "I've started writing down assists. Help a groupmate bring someone down, and part of the blood is yours.",
         "",
         "Avenging a fallen guildie pays when you come back for the killer - not in the fight where they fell.",
-    }, "seal_red", "Leaderboard", function() GK.OpenWindow(2) end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end },
     ["1.5.0"] = { "Eyes on them", {
         "Put an enemy in your Death Note, and I'll tell you when they come near. You'll know them by the eye over their head.",
         "",
@@ -322,7 +322,7 @@ local NEWS_WORDS = {
         "Every kill spree has a fanfare of its own now, and when you earn a new title, the whole guild hears it.",
         "",
         "I've added rungs to the ladder as well. The last ones are further off than they were - you'll have to earn them.",
-    }, "seal_red", "Leaderboard", function() GK.OpenLedgerPage("Leaderboard") end },
+    }, "seal_red", "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end },
     -- From 1.12.0 an update's letter opens its patch notes (GK.OpenPatchNotes, below) in place of a scroll: these
     -- words stand only where a scroll is drawn anyway (a picture of it, a test).
     ["1.12.0"] = { "Patch notes", {
@@ -340,6 +340,11 @@ local NEWS_WORDS = {
         "",
         "The patch notes say what is new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.14.0") end },
+    ["1.15.0"] = { "Patch notes", {
+        "A new version of Grudgekeeper is here: pay the bounties you owe before you post new kill orders, and keep your score when you rename a character.",
+        "",
+        "The patch notes say what is new.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("1.15.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -376,9 +381,12 @@ end
 -- bronze rammen osv fra spillet (samme som add to kill order) med fin punkliste osv og mer som vanlig patch notes ...
 -- jeg vil ha Patch notes og noe mer forklarende under noen punkter om det trengs" (the owner, 2026-11-23). An update's
 -- letter by the icon still says there is news; opening it opens these. /grudge news opens the latest.
--- { version, date, { { heading, { { lead, text, more } ... } } ... }, button }: more is the line under a point, when
--- it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med en 'open settings'
--- knapp som kan sende de til settings", the owner, 2026-11-24).
+-- { version, date, { { heading, { { lead, text, more } ... } } ... }, button, thanks = { lead, text } }: more is the
+-- line under a point, when it needs one; button, { words, what it does }, stands beside Close ("forholdsvis kort, og med
+-- en 'open settings' knapp som kan sende de til settings", the owner, 2026-11-24); thanks, a version's thank you, in a
+-- frame of its own above the rest ("thanks kan stå øverst!", the owner, 2026-12-01).
+-- Drawn as B of three (the owner's pick, 2026-12-01: "velg B", after "liker ikke formateringa og wording"): each
+-- point's lead a line of its own in the title's type, the text under it, a faint rule between points.
 local PATCH_NOTES = {
     ["1.12.0"] = { "23 November 2026", {
         { "New", {
@@ -419,16 +427,45 @@ local PATCH_NOTES = {
             { "Banished", "The YippYapp page that crept into your Options has been banished." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
+    -- shorter, a point each, as the owner approved them in the preview (2026-12-01)
+    ["1.15.0"] = { "1 December 2026",
+    -- first, in its frame: "thanks kan stå øverst!", in the version that ships first: "putt takken i .15 kanskje"; what
+    -- he did, not how many have it: "takketeksten trenger ikke nevne hvor mange vi har ... det at han har hjulpet addonen
+    -- å vokse og gitt feedback og hypet opp" (the owner, 2026-12-01). Twitch by name and no link in the game: Blizzard's
+    -- add-on policy has no advertising in an add-on ("vi kan ta ut lenken, men kan si 'thank you twitch Snupy'", the
+    -- owner); the changelog, a web page, keeps the link.
+    thanks = { "Thank you, Snupy", "You showed Grudgekeeper off on Twitch from early on, got people excited about it and helped it grow, and your feedback has made it better." },
+    {
+        { "New", {
+            { "Pay what you owe", "Owe a bounty for three days after the kill? You can't post new kill orders until it's paid.",
+              "Mail the gold or trade it to the hunter, and it's marked paid on its own." },
+            { "Renamed characters", "Score, grudges and Death Note now follow a character through a name change.",
+              "Renamed before this update? Type /grudge renamed and the old name, then once more to confirm." },
+        } },
+        { "Changed", {
+            { "You", "The You tab sits at the right end now, beside Karma." },
+            { "Kill orders", "Now Guild, Mine and Done. Done shows the orders your guild finished this past week." },
+            { "News", "Guild and Mine at the top, like Kill orders, instead of the Only mine box." },
+            { "Karma", "Shame and Kudos share one tab, called Karma." },
+            -- one plain line, what a player gets: "dette burde bare stå 'we have updated the empty pages when you havent
+            -- been active for a while or not in a guild' osv.. ikke ordrett" (the owner, 2026-12-01)
+            { "Empty pages", "Pages with nothing on them look better, for when you've been away a while or have no guild." },
+            { "Post a kill order", "Orders already open come first, so you add gold instead of posting twice. A new order needs the full name." },
+            { "Targeting warning", "Marked BETA: it relies on enemy nameplates and is still being tested." },
+            { "Names", "Cyrillic, Korean and Chinese names show on splashes and toasts, and Skyborne get their own portrait." },
+        } },
+        -- the next version's, told here so it is not a surprise: "kanskje en liten note i .15 om at public er på vei?"
+        -- (the owner, 2026-12-01)
+        { "Coming next", {
+            { "The public board", "Kill orders and a weekly leaderboard shared with your whole side. Being tested now." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
 }
-local PATCH_LATEST = "1.14.0"
+local PATCH_LATEST = "1.15.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
 local notes
-
---- A colour of the skin's as a |c code, for a point's lead word in the line it opens.
-local function Hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
-    math.floor(c[3] * 255 + 0.5)) end
 
 local function BuildNotes()
     local f = GK.MakeFrameSheet("GrudgekeeperPatchNotes", NOTES_W, NOTES_H, "Grudgekeeper")
@@ -460,7 +497,19 @@ local function BuildNotes()
             self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
         end)
     end
-    f.lines = {}
+    f.lines, f.rules, f.unders = {}, {}, {}
+    -- a version's thank you, above the rest: its lead and words in a thin frame of the blood ink
+    f.thanks = CreateFrame("Frame", nil, f.body, "BackdropTemplate")
+    f.thanks:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1 })
+    f.thanks.lead = f.thanks:CreateFontString(nil, "ARTWORK")
+    f.thanks.lead:SetPoint("TOPLEFT", 12, -10)
+    f.thanks.lead:SetJustifyH("LEFT")
+    f.thanks.text = f.thanks:CreateFontString(nil, "ARTWORK")
+    f.thanks.text:SetPoint("TOPLEFT", f.thanks.lead, "BOTTOMLEFT", 0, -3)
+    f.thanks.text:SetJustifyH("LEFT")
+    f.thanks.text:SetSpacing(2)
+    f.thanks:Hide()
     f.close = GK.FrameButton(f, "Close", 110, function() f:Hide() end)
     f.close:SetPoint("BOTTOMRIGHT", -16, 14)
     -- a version's way to what it is about (Open settings): the notes close, and there it opens
@@ -488,6 +537,32 @@ local function NotesLine(i, colour, font, size)
     return fs
 end
 
+--- The next faint rule between two points, made once and kept.
+local function NotesRule(i)
+    local t = notes.rules[i]
+    if not t then
+        t = notes.body:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(1)
+        notes.rules[i] = t
+    end
+    GK.Paint(t, "rule")
+    t:Show()
+    return t
+end
+
+--- The next line under a part's heading, in the blood ink, made once and kept.
+local function NotesUnder(i)
+    local t = notes.unders[i]
+    if not t then
+        t = notes.body:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(1)
+        notes.unders[i] = t
+    end
+    GK.Paint(t, "blood", 0.45)
+    t:Show()
+    return t
+end
+
 --- Open the patch notes of a version (none: the latest). Drawn anew each time, in the skin of the moment.
 function GK.OpenPatchNotes(version)
     local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
@@ -497,33 +572,74 @@ function GK.OpenPatchNotes(version)
     f.head:SetText("Patch notes")
     GK.Ink(f.sub, GK.FADED, GK.TEXT_FONT, 11)
     f.sub:SetText(("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]))
-    local y, n = 0, 0
-    local function Put(fs, x, gap)
+    local y, n, r = 0, 0, 0
+    -- role: what a line is, for tools/smoke_grudgekeeper.py to read (head, lead, text, more)
+    local function Put(fs, role, gap)
+        fs.role = role
         fs:ClearAllPoints()
-        fs:SetPoint("TOPLEFT", x, -y)
-        fs:SetWidth(NOTES_TEXT_W - x)
+        fs:SetPoint("TOPLEFT", 0, -y)
+        fs:SetWidth(NOTES_TEXT_W)
         y = y + (fs:GetStringHeight() or 12) + gap
     end
+    -- the thank you first, in its frame
+    local thanks = f.thanks
+    thanks:SetShown(p.thanks ~= nil)
+    if p.thanks then
+        GK.Ink(thanks.lead, GK.BLOOD, GK.TITLE_FONT, 16)
+        thanks.lead:SetText(p.thanks[1])
+        GK.Ink(thanks.text, GK.INK, GK.TEXT_FONT, 12)
+        thanks.text:SetWidth(NOTES_TEXT_W - 24)
+        thanks.text:SetText(p.thanks[2])
+        local tall = 10 + (thanks.lead:GetStringHeight() or 16) + 3 + (thanks.text:GetStringHeight() or 12) + 10
+        thanks:ClearAllPoints()
+        thanks:SetPoint("TOPLEFT", 0, -y)
+        thanks:SetSize(NOTES_TEXT_W, tall)
+        thanks:SetBackdropColor(1, 1, 1, 0.12)
+        thanks:SetBackdropBorderColor(GK.BLOOD[1], GK.BLOOD[2], GK.BLOOD[3], 0.35)
+        y = y + tall + 4
+    end
+    -- Three steps apart in the game's own fonts (the owner's screenshot, 2026-12-01: "heders, titler og tekst er nesten
+    -- like store så vanskelig å se noe formatering"): a part's heading large in the title's type with a line under it,
+    -- a point's lead in the text's type in blood, its words in ink.
     for si, section in ipairs(p[2]) do
-        if si > 1 then y = y + 10 end
+        if si > 1 or p.thanks then y = y + 12 end
         n = n + 1
-        local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 17)
+        local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 22)
         h:SetText(section[1])
-        Put(h, 0, 6)
-        for _, point in ipairs(section[2]) do
+        Put(h, "head", 2)
+        local under = NotesUnder(si)
+        under:ClearAllPoints()
+        under:SetPoint("TOPLEFT", 0, -(y + 1))
+        under:SetWidth(NOTES_TEXT_W)
+        y = y + 9
+        for pi, point in ipairs(section[2]) do
+            if pi > 1 then
+                r = r + 1
+                local rule = NotesRule(r)
+                rule:ClearAllPoints()
+                rule:SetPoint("TOPLEFT", 0, -(y + 1))
+                rule:SetWidth(NOTES_TEXT_W)
+                y = y + 8
+            end
+            n = n + 1
+            local lead = NotesLine(n, GK.BLOOD, GK.TEXT_FONT, 13)
+            lead:SetText(point[1])
+            Put(lead, "lead", 1)
             n = n + 1
             local fs = NotesLine(n, GK.INK, GK.TEXT_FONT, 12)
-            fs:SetText(("\226\128\162  %s%s|r - %s"):format(Hex(GK.BLOOD), point[1], point[2]))
-            Put(fs, 4, point[3] and 3 or 7)
+            fs:SetText(point[2])
+            Put(fs, "text", point[3] and 3 or 6)
             if point[3] then
                 n = n + 1
                 local more = NotesLine(n, GK.FADED, GK.TEXT_FONT, 11)
                 more:SetText(point[3])
-                Put(more, 18, 7)
+                Put(more, "more", 6)
             end
         end
     end
     for i = n + 1, #f.lines do f.lines[i]:Hide() end
+    for i = r + 1, #f.rules do f.rules[i]:Hide() end
+    for i = #p[2] + 1, #f.unders do f.unders[i]:Hide() end
     local go = p[3]
     f.goFn = go and go[2] or nil
     if go then f.go:SetText(go[1]) end
@@ -763,7 +879,7 @@ local function NoteContent(L)
             closing = nil                                -- what he says last goes with the title
         end
         p[#p + 1] = stand
-        action = { "Leaderboard", function() GK.OpenWindow(2) end }
+        action = { "Leaderboard", function() GK.OpenLedgerView("Leaderboard", "board") end }
         return L.title and ("Rise, " .. L.title) or "Blood drawn", p, closing, "seal_red", false, action
     elseif L.kind == "slain" then
         -- the name alone: the portrait and its badge say what they are, and "Gærd Balle, a level 27 Troll
@@ -1068,8 +1184,10 @@ function GK.MakeCloseButton(parent, size, onClick, art)
 end
 
 -- The client's race portraits (raceicon128-<race>-<sex>, in Forever's atlas data) by the race's file
--- token; Undead is "Scourge" to the client and "undead" to the atlas.
+-- token; Undead is "Scourge" to the client and "undead" to the atlas. Skyborne's are drawn in Forever's own art
+-- and named so: raceicon128-skyborne-male-c60 (uitextureatlasmember, build 71139), the only race icon with a suffix.
 local RACE_ATLAS = { Scourge = "undead" }
+local RACE_SUFFIX = { Skyborne = "-c60" }
 
 -- The old character-creation sheet (file 131152, in the live build's manifest, 70888): 8 columns by 4
 -- rows, the male faces in rows 0 and 1 and the female ones two rows lower (dakristia's PR,
@@ -1105,7 +1223,8 @@ function GK.SetPortrait(tex, info)
         return "race"
     end
     if type(rf) == "string" and (sx == 2 or sx == 3) and tex.SetAtlas then
-        local atlas = ("raceicon128-%s-%s"):format(RACE_ATLAS[rf] or rf:lower(), sx == 3 and "female" or "male")
+        local atlas = ("raceicon128-%s-%s%s"):format(RACE_ATLAS[rf] or rf:lower(), sx == 3 and "female" or "male",
+            RACE_SUFFIX[rf] or "")
         local known = not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(atlas)
         if known and pcall(tex.SetAtlas, tex, atlas) then
             tex:SetTexCoord(0, 1, 0, 1)
