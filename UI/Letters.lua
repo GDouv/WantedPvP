@@ -433,8 +433,15 @@ local PATCH_NOTES = {
             { "Buttons", "Details and Edit on a card are buttons, so you can't miss them." },
         } },
     } },
+    ["2.0.3"] = { "1 December 2026", {
+        { "Changed", {
+            { "The splash in a fight", "Half its size, at the top of the screen, so it never hides the players you fight.",
+              "Or a toast in its place, or after the fight: Settings, Notifications, Splash." },
+            { "Splash size", "Large, medium or small. Medium to begin with." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Splash") end } },
 }
-local PATCH_LATEST = "2.0.1"
+local PATCH_LATEST = "2.0.3"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390

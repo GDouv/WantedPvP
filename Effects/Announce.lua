@@ -316,8 +316,36 @@ local function EffectFor(item)
     return fx
 end
 
+-- Wanted PvP: the splash at the top of the screen and half its size during a fight, so it never stands over the
+-- players you are fighting ("tout aussi spectaculaire mais moins gênant", 2026-12-01), and a size of its own
+-- otherwise. The effects draw on the splash's frame, so its scale takes all of it along. What a fight does to a
+-- splash (GK.db.splashInFight): "small" (above), "toast" (a toast in its place), "wait" (after the fight) or
+-- "same" (as out of one).
+GK.SPLASH_SIZES = { large = 1, medium = 0.75, small = 0.55 }
+local FIGHT_SCALE, FIGHT_TOP = 0.5, -110     -- room above the seal for a big spree's flames
+
+local function FightMode() return GK.db and GK.db.splashInFight or "small" end
+
+--- Where and how big the splash stands for this one: the player's size, or small at the top in a fight. Where the
+--- player moved it (GK.db.splashAt) stays where it is, smaller.
+local function SizeSplash(fight)
+    local scale = GK.SPLASH_SIZES[GK.db and GK.db.splashSize or "medium"] or 0.75
+    if fight and FightMode() == "small" then
+        scale = math.min(scale, FIGHT_SCALE)
+        if not (GK.db and GK.db.splashAt) then
+            splash:SetScale(scale)
+            splash:ClearAllPoints()
+            splash:SetPoint("TOP", UIParent, "TOP", 0, FIGHT_TOP / scale)
+            return
+        end
+    end
+    splash:SetScale(scale)
+    PlaceSplash()
+end
+
 local function ShowSplash(item)
     if not splash then BuildSplash() end
+    SizeSplash(item.fight)
     -- an effect may move the line (FxRevenge.lua brings it up under its smaller picture): back where it stands
     splash.line:ClearAllPoints()
     splash.line:SetPoint("TOP", splash, "TOP", 0, LINE_Y)
@@ -514,8 +542,17 @@ local held, ready = {}, {}        -- not allowed yet; allowed and waiting for th
 local drainTimer = false
 
 --- What an item is shown with, and its sound: when it is shown, not when it was queued.
+local Hold      -- below: keeps an item for after the fight
+
 local function Show(item)
     local toast
+    -- Wanted PvP: a splash in a fight, by GK.db.splashInFight (SizeSplash): small at the top, a toast in its place,
+    -- or kept for after the fight. Here, where every splash passes - a real one and /wpvp spree's sample alike.
+    if item.style == "splash" and not item.sample then
+        item.fight = InCombat()
+        if item.fight and FightMode() == "toast" then item.style = "toast"
+        elseif item.fight and FightMode() == "wait" then return Hold(item) end
+    end
     if Muted(item) then item.silent = true end
     if item.style == "splash" then ShowSplash(item) else toast = ShowToast(item) end
     -- a splash or toast with an effect plays it at the effect's voice time (its OnUpdate), the rest at once
@@ -574,6 +611,12 @@ local function Tell(item)
         held[#held + 1] = item
         if #held > MAX_HELD then table.remove(held, 1) end
     end
+end
+
+--- A splash kept for after the fight (GK.db.splashInFight "wait"): the fight's end shows it (PLAYER_REGEN_ENABLED).
+Hold = function(item)
+    held[#held + 1] = item
+    if #held > MAX_HELD then table.remove(held, 1) end
 end
 
 LIB.On("PLAYER_REGEN_ENABLED", function() if #held > 0 then ReleaseHeld(true) end end)
@@ -1021,7 +1064,7 @@ function GK.SplashForMove(on)
         return nil
     end
     ShowSplash({ seal = MEDIA .. "spree_butcher", ribbon = MEDIA .. "spree_butcher_name",
-        line = "7 kills in a row", fire = "butcher", silent = true })
+        line = "7 kills in a row", fire = "butcher", silent = true, sample = true })
     splash.held = true
     return splash
 end

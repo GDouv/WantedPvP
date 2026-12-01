@@ -168,6 +168,8 @@ local defaults = {
     guildZoneOnly = true,    -- a member's only when they are in your zone
     communityCloseOnly = false, -- a member's only when they are in your guild or on your friends list (Announce.lua)
     publicOff = false,
+    splashSize = "medium",   -- the splash: "large", "medium" or "small" (Announce.lua, GK.SPLASH_SIZES)
+    splashInFight = "small", -- in a fight: "small" at the top, "toast", "wait" for its end, or "same"
     shareNotes = false,      -- my Shame and Kudos notes, marks and votes go to everyone (Notes.lua, GK.SharesNotes)       -- true: the public channel is left, nothing is shared or heard (Public.lua)
     -- The sounds, each side's its own under its page's Play sounds: "sounds bør være delt, settings for dine egne,
     -- settings for guildies. og hvis du unchecker 'Play sounds' bør alle ... bli skrudd av men også låse/grey out"

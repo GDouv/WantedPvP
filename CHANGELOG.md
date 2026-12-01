@@ -1,5 +1,10 @@
 # Changelog
 
+## Wanted PvP 2.0.3
+
+- **The splash keeps out of a fight.** In the middle of the screen, a big splash hid the players you were fighting. In a fight it now comes at half its size, at the top of the screen, with all its effects. Settings, Notifications, Splash has the choice: small at the top, a toast in its place, after the fight, or as usual.
+- **Splash size.** Large, medium or small, on the same page. Medium to begin with: three quarters of what it was.
+
 ## Wanted PvP 2.0.2
 
 - **Edit and Details are buttons.** On a card's section heading (Your note's Edit, The order's Details) they were a word in red, easy to miss; they are red buttons now, like the card's own at its foot.

@@ -36,6 +36,15 @@ local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Cor
 -- What a dropdown offers: { value, the menu's words, the dropdown's own words where those are shorter }
 -- ---------------------------------------------------------------------------
 local STYLES = { { "splash", "Splash: big", "Splash" }, { "toast", "Toast: small", "Toast" }, { "off", "Off" } }
+-- Wanted PvP: the splash's size, and what a fight does to it (Announce.lua, SizeSplash)
+local SPLASH_SIZES = { { "large", "Large" }, { "medium", "Medium" }, { "small", "Small" } }
+local IN_FIGHT = {
+    { "small", "Small, at the top of the screen", "Small, at the top",
+      tip = "The same splash, half its size, high up and out of the fight's way." },
+    { "toast", "A toast in its place", "A toast", tip = "Your small notification, at the side, as for other players." },
+    { "wait", "After the fight", "After the fight", tip = "Kept until you are out of combat, then shown as usual." },
+    { "same", "As usual", "As usual", tip = "No change in a fight." },
+}
 local WARN_WAYS = { { "screen", "On screen" }, { "chat", "Chat line" }, { "off", "Off" } }
 -- What you share (Quick setup and Sharing), Mode's three until 2026-11-24, by what each does. The values stay.
 local MODES = { { "normal", "Everything" }, { "streamer", "All but where I am" }, { "private", "Nothing" } }
@@ -399,6 +408,18 @@ function GK.SettingsChapters()
           intro = "Start here. Every page after this one can still be changed row by row.", rows = quick },
         { group = "NOTIFICATIONS", name = "Mine", title = "My notifications",
           intro = "What you see and hear when it happens to you.", rows = mine },
+        -- Wanted PvP: the splash's own page, its size and what a fight does to it (2026-12-01)
+        { group = "NOTIFICATIONS", name = "Splash", title = "Your splash",
+          intro = "How big your splash is, and what it does while you fight.",
+          rows = {
+            { kind = "line", label = "Splash size", parts = {
+                Drop(268, 130, Cell("splashSize", SPLASH_SIZES, function() return GK.db.splashSize or "medium" end)) } },
+            { kind = "line", label = "During a fight", height = 54,
+              help = "In the middle of the screen, a big splash hides the players you are fighting.",
+              parts = { Drop(268, 210, Cell("splashInFight", IN_FIGHT, function() return GK.db.splashInFight or "small" end)) } },
+            Ruled(),
+            Note("Move the splash with /wpvp arrange. /wpvp spree shows a sample, in a fight too."),
+          } },
         { group = "NOTIFICATIONS", name = "Community", title = "Community notifications",
           intro = "When it happens to another Wanted PvP player.", rows = guild },
         { group = "NOTIFICATIONS", name = "Warnings", title = "Warnings",
