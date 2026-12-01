@@ -1,5 +1,10 @@
 # Changelog
 
+## Wanted PvP 2.1.1
+
+- **A bounty for several kills is shared by the group, kill by kill.** As on a one-kill order, the group members with the killing blow share that kill's part: 3 gold for 3 kills, Bob and Kari together for the first, Bob alone for the second, Ann and you for the third, pays Bob 1g 50s and Kari, Ann and you 50s each. The order's card, the letter and the News say who got which ("Bob x2, Ann x1, Kari (helped 1)"), and a kill's toast says "by Bob and 1 more - 50s each".
+- The poster's order carries who got each kill together (field 21), so a player who was away when the kills happened owes and is owed the same.
+
 ## Wanted PvP 2.1.0
 
 - **Bounties for several kills.** A kill order can be for up to as many kills as its target made on one single player (they killed Marie 3 times: a bounty for up to 3 kills), so a grudge is never bigger than theirs. Each killing blow counts one kill for whoever lands it, and the gold is shared by kills: 3 gold for 3 kills pays 2 gold to one who got 2 and 1 gold to one who got 1. The order is fulfilled at the last kill.

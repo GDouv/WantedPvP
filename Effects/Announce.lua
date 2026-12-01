@@ -888,8 +888,10 @@ LIB.Listen("GKP_ORDER_DONE", function(who, helpers, targetKey, pot, mine, class,
     need, got = tonumber(need) or 1, tonumber(got) or 1
     if need > 1 and got < need then
         local hunter = LIB.IsMyStoredName(who) and Coloured("you", GOLD) or GuildieName(who)
-        local line = ("Bounty kill %d of %d: %s, by %s%s"):format(got, need, EnemyName(Name(targetKey), class), hunter,
-            (tonumber(pot) or 0) > 0 and (" - " .. Coloured(GK.MoneyText(pot), GOLD)) or "")
+        local with = type(helpers) == "table" and #helpers or 0       -- who was with them shares this kill
+        local line = ("Bounty kill %d of %d: %s, by %s%s%s"):format(got, need, EnemyName(Name(targetKey), class), hunter,
+            with > 0 and (" and %d more"):format(with) or "",
+            (tonumber(pot) or 0) > 0 and (" - " .. Coloured(GK.MoneyText(pot), GOLD) .. (with > 0 and " each" or "")) or "")
         mine = mine and true or false
         local item = GuildItem(mine, zone, who, { seal = MEDIA .. "seal_red", line = line, sound = "order",
             targetKey = targetKey, targetClass = type(class) == "string" and class or nil, pot = tonumber(pot) or 0,

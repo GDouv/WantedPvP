@@ -335,12 +335,11 @@ function GK.PosterCard(t, inLedger)
         -- Wanted PvP: a bounty for more than one kill: how many, who got which, and why it may be for so many
         local need = GK.KillsFor(o)
         if need > 1 then
-            local got, hits = GK.KillsGot(o)
-            local who = {}
-            for k, n in pairs(hits) do who[#who + 1] = ("%s x%d"):format(Who(k), n) end
-            table.sort(who)
-            order[#order + 1] = { "Kills", ("%d of %d got%s, each pays %s"):format(got, need,
-                #who > 0 and (" (" .. table.concat(who, ", ") .. ")") or "", GK.MoneyText(math.floor(pot / need))) }
+            local got = GK.KillsGot(o)
+            -- each with their killing blows and the kills they helped with (GK.GotBy); a kill's part is shared
+            -- by whoever got it together
+            order[#order + 1] = { "Kills", ("%d of %d got%s - %s a kill, shared by its group"):format(got,
+                need, got > 0 and (" (" .. GK.GotBy(o) .. ")") or "", GK.MoneyText(math.floor(pot / need))) }
             local victim, n = (o.proof or ""):match("^(.-):(%d+)$")
             if victim then
                 order[#order + 1] = { "Why so many", ("they killed %s %s times"):format(

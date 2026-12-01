@@ -236,7 +236,7 @@ function GK.CompleteLetter(o)
         helpers = o.helpers,
         -- Wanted PvP: a bounty for several kills: how many, and who got which (GK.GotBy)
         kk = GK.KillsFor(o) > 1 and GK.KillsFor(o) or nil, tally = GK.KillsFor(o) > 1 and GK.GotBy(o) or nil },
-        ours or (GK.KillsFor(o) > 1 and o.hits and (o.hits[me] or 0) > 0), ours)
+        ours or (GK.KillsFor(o) > 1 and (GK.KillShares(o)[me] or 0) > 0), ours)
 end
 
 -- A bounty paid to you has no letter since 2026-11-22: "bounty paid trengs vel ikke, de får jo mail?" (the owner) -
@@ -451,9 +451,10 @@ local PATCH_NOTES = {
     ["2.1.0"] = { "1 December 2026", {
         { "New", {
             { "Bounties for several kills", "Up to as many kills as the target made on one single player.",
-              "Each kill pays its part to whoever lands it: 3 gold for 3 kills, 2 kills, 2 gold." },
+              "Each kill pays its part to whoever got it, the group sharing it: 3 gold for 3 kills, 2 kills, 2 gold." },
             { "No camping", "One hunter's kills on one bounty count once each 10 minutes." },
             { "Running out", "A bounty that runs out pays for the kills that were got." },
+            { "Groups", "Each kill's part is shared by the group that got it, as on a one-kill bounty." },
         } },
         { "Fixed", {
             { "Settings menu", "It no longer runs under the version and onto Arrange on screen." },

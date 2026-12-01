@@ -799,7 +799,7 @@ local function NewsItems(limit)
                 return mine and "You" or n
             end
             -- an order got together, or a kill: everyone who was there, the killing blow first (GK.WhoGotThem)
-            local others = (kind == "F" and type(e.h) == "table" and e.h) or with
+            local others = ((kind == "F" or kind == "FK") and type(e.h) == "table" and e.h) or with
             local function Who2(show, tint)
                 local names = { Named(Who(show(e.who)), e.who, tint) }
                 for _, k in ipairs(others or {}) do

@@ -657,8 +657,11 @@ function GK.MaxKillsOn(key)
     return math.min(best, MAX_KILLS), whom
 end
 
---- The hunters' tally as it travels: "Name:2,Name:1".
-local function HitsText(o)
+-- Wanted PvP: the multi-kill bounty's own functions, in one table (the file is near Lua's 200 locals of its own)
+local Multi = {}
+
+--- The hunters' tally as it travels: "Name:2,Name:1" - the killing blows each.
+function Multi.HitsText(o)
     if not o.hits then return "" end
     local parts = {}
     for who, n in pairs(o.hits) do parts[#parts + 1] = who .. ":" .. n end
@@ -666,42 +669,98 @@ local function HitsText(o)
     return table.concat(parts, ",")
 end
 
---- One kill on a multi-kill order, by hunter at `at`. False when it doesn't count: the order is closed or full, it
---- was heard already, or the same hunter's last counted kill on it was less than HIT_GAP before. Then whether the
---- order is fulfilled by it.
-local function AddHit(o, hunter, at)
-    if o.state ~= "o" or type(hunter) ~= "string" then return false end
+-- Each kill of a multi-kill order is shared as a one-kill order is: the killing blow and the group members with them
+-- (GroupHelpers) get an equal part of that kill's gold (2026-12-01: "plus équitable que si seulement le coup fatal
+-- permet de la recevoir"). Every client keeps each kill it heard of, { by = killing blow, at, w = { helpers } }
+-- in o.kl by "killer@time"; the poster also sends the groups (GroupsText), for a client that missed a kill's F.
+-- In a block: the file is near Lua's 200 locals of its own.
+do
+local GROUP_MAX = 5                       -- the killing blow and four with them, as GroupHelpers takes at most
+
+--- The kills' groups as they travel, alike ones counted: "Killer+Helper+Helper*2,Killer". Kept short: past
+--- GROUPS_ROOM letters, the last groups go without their helpers (the counts still say whose kill it was).
+local GROUPS_ROOM = 300
+function Multi.GroupsText(o)
+    local count, order = {}, {}
+    for _, k in pairs(o.kl or {}) do
+        local w = {}
+        for _, h in ipairs(k.w or {}) do w[#w + 1] = h end
+        table.sort(w)
+        local key = k.by .. (#w > 0 and ("+" .. table.concat(w, "+")) or "")
+        if not count[key] then order[#order + 1] = key end
+        count[key] = (count[key] or 0) + 1
+    end
+    table.sort(order)
+    local parts, len = {}, 0
+    for _, key in ipairs(order) do
+        local part = key .. (count[key] > 1 and ("*" .. count[key]) or "")
+        if len + #part > GROUPS_ROOM then part = key:match("^[^+]*") .. (count[key] > 1 and ("*" .. count[key]) or "") end
+        parts[#parts + 1] = part
+        len = len + #part + 1
+    end
+    return table.concat(parts, ",")
+end
+
+--- The poster's groups, read: { { by, w = { helpers }, n } }, or nil.
+function Multi.ReadGroups(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    local out = {}
+    for part in text:gmatch("[^,]+") do
+        local names, n = part:match("^(.-)%*(%d+)$")
+        names, n = names or part, tonumber(n) or 1
+        local list = {}
+        for name in names:gmatch("[^+]+") do
+            local key = GK.PlayerKey(GK.Clean(name, 64))
+            if key and #list < GROUP_MAX then list[#list + 1] = key end
+        end
+        if list[1] and n >= 1 and n <= MAX_KILLS then
+            out[#out + 1] = { by = list[1], w = { select(2, unpack(list)) }, n = n }
+        end
+        if #out >= MAX_KILLS then break end
+    end
+    return #out > 0 and out or nil
+end
+end
+
+--- One kill on a multi-kill order, by `killer` at `at`, with whoever was with them. False when it doesn't count:
+--- the order is closed or full, it was heard already, or the same killer's last counted kill on it was less than
+--- HIT_GAP before. Then whether the order is fulfilled by it.
+function Multi.AddHit(o, killer, at, helpers)
+    if o.state ~= "o" or type(killer) ~= "string" then return false end
     local need = GK.KillsFor(o)
-    o.hits, o.hitAt, o.hitSeen = o.hits or {}, o.hitAt or {}, o.hitSeen or {}
-    local id = hunter .. "@" .. tostring(at)
-    if o.hitSeen[id] then return false end
-    local last = o.hitAt[hunter]
+    o.hits, o.hitAt, o.kl = o.hits or {}, o.hitAt or {}, o.kl or {}
+    local id = killer .. "@" .. tostring(at)
+    if o.kl[id] then return false end
+    local last = o.hitAt[killer]
     if last and math.abs(at - last) < HIT_GAP then return false end
     local got = GK.KillsGot(o)
     if got >= need then return false end
-    o.hitSeen[id] = true
-    o.hits[hunter] = (o.hits[hunter] or 0) + 1
-    o.hitAt[hunter] = at
+    local w = {}
+    for _, h in ipairs(helpers or {}) do
+        if h ~= killer and #w < 4 then w[#w + 1] = h end         -- four with them at most, as GroupHelpers
+    end
+    o.kl[id] = { by = killer, at = at, w = #w > 0 and w or nil }
+    o.hits[killer] = (o.hits[killer] or 0) + 1
+    o.hitAt[killer] = at
     local done = got + 1 >= need
-    if done then o.state, o.doneBy, o.doneAt, o.helpers = "d", hunter, at, nil end
+    if done then o.state, o.doneBy, o.doneAt, o.helpers = "d", killer, at, nil end
     return true, done
 end
 
---- Our own kills on a multi-kill order, each as the F that told it (its time from o.hitSeen): said again for a
---- poster or a backer who was away, so their tally has them.
-local function OurHitTexts(o)
+--- Our own kills on a multi-kill order, each as the F that told it, with who was with us: said again for a poster
+--- or a backer who was away, so their tally has them.
+function Multi.OurHitTexts(o)
     local me, out = LIB.Me(), {}
     if not me then return out end
-    for id in pairs(o.hitSeen or {}) do
-        local who, at = id:match("^(.*)@(%d+)$")
-        if who == me then out[#out + 1] = Msg("F", PROTO, o.by, o.id, "", "", at) end
+    for _, k in pairs(o.kl or {}) do
+        if k.by == me then out[#out + 1] = Msg("F", PROTO, o.by, o.id, "", table.concat(k.w or {}, ","), k.at) end
     end
     table.sort(out)
     return out
 end
 
 --- The poster's tally, joined to ours: each hunter's count is the larger of the two (a count only grows).
-local function MergeHits(o, text)
+function Multi.MergeHits(o, text)
     if type(text) ~= "string" or text == "" then return end
     o.hits = o.hits or {}
     for part in text:gmatch("[^,]+") do
@@ -712,7 +771,33 @@ local function MergeHits(o, text)
     end
 end
 
---- The gold a bounty pays for one kill of it, of everyone's but the hunter's own: what a hunter earns by one.
+--- Each hunter's share of a multi-kill order's kills: { [hunter] = kills }, a kill counting 1 for one who got it
+--- alone and 1/3 each for three together. From the kills we heard (o.kl) when we heard all of them; else from the
+--- poster's groups (o.kg); else each killing blow alone (o.hits), all a client that heard nothing else can say.
+function GK.KillShares(o)
+    local got = GK.KillsGot(o)
+    local shares = {}
+    local function Add(by, w, n)
+        local group = 1 + #(w or {})
+        shares[by] = (shares[by] or 0) + n / group
+        for _, h in ipairs(w or {}) do shares[h] = (shares[h] or 0) + n / group end
+    end
+    local heard = 0
+    for _, k in pairs(o.kl or {}) do heard = heard + 1 end
+    local fromPoster = 0
+    for _, g in ipairs(o.kg or {}) do fromPoster = fromPoster + g.n end
+    if heard > 0 and heard >= got then
+        for _, k in pairs(o.kl) do Add(k.by, k.w, 1) end
+    elseif fromPoster > 0 and fromPoster >= got then
+        for _, g in ipairs(o.kg) do Add(g.by, g.w, g.n) end
+    else
+        for who, n in pairs(o.hits or {}) do Add(who, nil, n) end
+    end
+    return shares
+end
+
+--- The gold a bounty pays for one kill of it, of everyone's but the hunter's own: what one kill earns, before it
+--- is shared with whoever was there.
 function GK.KillValue(o, hunter)
     local others = 0
     if o.by ~= hunter then others = others + (o.reward or 0) end
@@ -721,14 +806,14 @@ function GK.KillValue(o, hunter)
 end
 
 --- Who got an order's target: the killing blow first, then who was with them. {} while it is open. On a multi-kill
---- order: everyone with a kill on it, the most first.
+--- order: everyone with a share of its kills (GK.KillShares), the most first.
 function GK.Hunters(o)
     if GK.KillsFor(o) > 1 then
         if o.state ~= "d" and o.state ~= "p" then return {} end
-        local out = {}
-        for who, n in pairs(o.hits or {}) do if n > 0 then out[#out + 1] = who end end
+        local shares, out = GK.KillShares(o), {}
+        for who, n in pairs(shares) do if n > 0 then out[#out + 1] = who end end
         table.sort(out, function(a, b)
-            if o.hits[a] ~= o.hits[b] then return o.hits[a] > o.hits[b] end
+            if math.abs(shares[a] - shares[b]) > 1e-9 then return shares[a] > shares[b] end
             return a < b
         end)
         return out
@@ -747,23 +832,23 @@ end
 --- A hunter's part of an amount: an equal share, the killing blow taking what doesn't divide. 0 for anyone
 --- who didn't get them.
 function GK.Part(o, amount, hunter)
-    -- Wanted PvP: a multi-kill bounty pays by kills - a part of the amount for each kill got, of N. Of an order
-    -- that ran out short, the kills nobody got are nobody's to be paid.
+    -- Wanted PvP: a multi-kill bounty pays by kills - a part of the amount for each kill got, of N, that kill's part
+    -- shared by whoever got it together (GK.KillShares). Of an order that ran out short, the kills nobody got are
+    -- nobody's to be paid.
     local need = GK.KillsFor(o)
     if need > 1 then
         local hunters = GK.Hunters(o)
         if #hunters == 0 or (amount or 0) <= 0 then return 0 end
-        local mine = o.hits and o.hits[hunter] or 0
-        if mine <= 0 then return 0 end
+        local shares = GK.KillShares(o)
+        if (shares[hunter] or 0) <= 0 then return 0 end
         local got = GK.KillsGot(o)
         local due = math.floor(amount * math.min(got, need) / need)
-        local each = {}
-        local given = 0
+        local each, given = {}, 0
         for _, h in ipairs(hunters) do
-            each[h] = math.floor(amount * o.hits[h] / need)
+            each[h] = math.floor(amount * shares[h] / need + 1e-6)
             given = given + each[h]
         end
-        each[hunters[1]] = each[hunters[1]] + (due - given)     -- what doesn't divide: the one with the most
+        each[hunters[1]] = each[hunters[1]] + math.max(0, due - given)   -- what doesn't divide: the one with the most
         return each[hunter] or 0
     end
     local hunters = GK.Hunters(o)
@@ -888,7 +973,8 @@ local function OrderText(o)
     -- Wanted PvP: 18 kills it is for, 19 the hunters' tally (HitsText), 20 why so many ("Victim:3", GK.MaxKillsOn)
     local need = GK.KillsFor(o)
     return Msg("C", PROTO, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state, o.doneBy, o.note, o.auto,
-        rf, sx, need > 1 and need or nil, need > 1 and HitsText(o) or nil, need > 1 and o.proof or nil)
+        rf, sx, need > 1 and need or nil, need > 1 and Multi.HitsText(o) or nil, need > 1 and o.proof or nil,
+        need > 1 and Multi.GroupsText(o) or nil)      -- 21: who got each kill together (GK.KillShares)
 end
 
 local function SendOrder(o) Send(OrderText(o)) end
@@ -1388,13 +1474,38 @@ function GK.GotBy(o, first)
     end
     local names = { Who(o.doneBy) }
     for _, k in ipairs(o.helpers or {}) do names[#names + 1] = Who(k) end
-    -- Wanted PvP: on a multi-kill order, each hunter with their kills ("Ann x2, Bob x1")
+    -- Wanted PvP: on a multi-kill order, each hunter with their killing blows and the kills they helped with
+    -- ("Ann x2, Kari (helped 1) and Bob x1"): their share of the gold is what that makes (GK.KillShares)
     if GK.KillsFor(o) > 1 and o.hits and next(o.hits) then
+        local blows, helped, order = {}, {}, {}
+        local function Note(k) if not blows[k] and not helped[k] then order[#order + 1] = k end end
+        local heard = 0
+        for _, k in pairs(o.kl or {}) do heard = heard + 1 end
+        if heard >= GK.KillsGot(o) then
+            for _, k in pairs(o.kl) do
+                Note(k.by)
+                blows[k.by] = (blows[k.by] or 0) + 1
+                for _, h in ipairs(k.w or {}) do Note(h) helped[h] = (helped[h] or 0) + 1 end
+            end
+        elseif o.kg then
+            -- the poster's groups, for kills we didn't hear ourselves (GK.KillShares)
+            for _, g in ipairs(o.kg) do
+                Note(g.by)
+                blows[g.by] = (blows[g.by] or 0) + g.n
+                for _, h in ipairs(g.w or {}) do Note(h) helped[h] = (helped[h] or 0) + g.n end
+            end
+        else
+            for k, n in pairs(o.hits) do Note(k) blows[k] = n end
+        end
+        table.sort(order, function(a, b)
+            local x, y = (blows[a] or 0) * 10 + (helped[a] or 0), (blows[b] or 0) * 10 + (helped[b] or 0)
+            if x ~= y then return x > y end
+            return a < b
+        end)
         names = {}
-        for _, k in ipairs(GK.Hunters(o)) do names[#names + 1] = ("%s x%d"):format(Who(k), o.hits[k]) end
-        if #names == 0 then
-            for k, n in pairs(o.hits) do names[#names + 1] = ("%s x%d"):format(Who(k), n) end
-            table.sort(names)
+        for _, k in ipairs(order) do
+            names[#names + 1] = Who(k) .. (blows[k] and (" x" .. blows[k]) or "")
+                .. (helped[k] and (" (helped %d)"):format(helped[k]) or "")
         end
     end
     if #names == 1 then return names[1] end
@@ -1402,32 +1513,34 @@ function GK.GotBy(o, first)
 end
 
 --- Wanted PvP: our kill on a multi-kill order counts one of its kills (AddHit), and fulfils it at the last.
-local function FulfilKill(o, zone)
+function Multi.FulfilKill(o, zone)
     local me, at = LIB.Me(), time()
-    local value = GK.KillValue(o, me)
-    local ok, done = AddHit(o, me, at)
+    -- who was with us: they share this kill's part, as on a one-kill order (GroupHelpers)
+    local helpers = GroupHelpers()
+    local each = math.floor(GK.KillValue(o, me) / (1 + #(helpers or {})))
+    local ok, done = Multi.AddHit(o, me, at, helpers)
     if not ok then return end
     Touched()
     local own = o.by == me
     if not own then
         if o.hits[me] == 1 then GK.char.done = (GK.char.done or 0) + 1 end
-        GK.char.won = (GK.char.won or 0) + value
+        GK.char.won = (GK.char.won or 0) + each
     end
     if done then o.doneZone, o.doneHid = zone, not GK.SharesPlace() or nil end
-    -- field 7: when, so every client counts each kill once (AddHit)
-    Send(Msg("F", PROTO, o.by, o.id, Place(zone), "", at))
+    -- field 6: who was with us; field 7: when, so every client counts each kill once (AddHit)
+    Send(Msg("F", PROTO, o.by, o.id, Place(zone), table.concat(helpers or {}, ","), at))
     if own then SendOrder(o) end
     local got, need = GK.KillsGot(o), GK.KillsFor(o)
-    AddFeed({ t = at, who = me, kind = done and "F" or "FK", n = o.n, c = o.c, l = o.l, p = value, z = zone,
-        own = own or nil, k = got, kk = need })
+    AddFeed({ t = at, who = me, kind = done and "F" or "FK", n = o.n, c = o.c, l = o.l, p = each, z = zone,
+        own = own or nil, k = got, kk = need, h = helpers })
     if done then GK.CompleteLetter(o) end
-    LIB.Fire("GKP_ORDER_DONE", me, nil, o.n, value, true, o.c, nil, nil, need, got)
+    LIB.Fire("GKP_ORDER_DONE", me, helpers, o.n, each, true, o.c, nil, nil, need, got)
 end
 
 --- Our kill fulfilled this order.
 function GK.Fulfil(o, zone)
     if o.state ~= "o" then return end
-    if GK.KillsFor(o) > 1 then return FulfilKill(o, zone) end
+    if GK.KillsFor(o) > 1 then return Multi.FulfilKill(o, zone) end
     local me = LIB.Me()
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", me, time(), zone
     o.doneHid = not GK.SharesPlace() or nil
@@ -2365,10 +2478,12 @@ local function ApplyOrder(by, f, base, relayed)
                 if who and LIB.IsMyStoredName(GK.PlayerKey(GK.Clean(who, 64)) or "") then theirHits = tonumber(n) or 0 end
             end
         end
-        MergeHits(o, tally)
+        Multi.MergeHits(o, tally)
         if (o.hits and o.hits[LIB.Me()] or 0) < before then o.hits[LIB.Me()] = before end
+        o.kg = Multi.ReadGroups(Field(21)) or o.kg       -- who got each kill together, for kills we missed
     elseif relayed and GK.KillsFor(o) > 1 then
-        MergeHits(o, Field(19))
+        Multi.MergeHits(o, Field(19))
+        o.kg = o.kg or Multi.ReadGroups(Field(21))
     end
     local was = o.state
     -- Never backwards: an "open" from a poster who hasn't heard of the kill yet doesn't reopen it.
@@ -2398,7 +2513,7 @@ local function ApplyOrder(by, f, base, relayed)
         local last = resaid[o.key]
         if not last or GetTime() - last > RESAY_GAP then
             resaid[o.key] = GetTime()
-            for _, text in ipairs(OurHitTexts(o)) do Send(text) end
+            for _, text in ipairs(Multi.OurHitTexts(o)) do Send(text) end
         end
     end
     if fresh and o.state == "o" then
@@ -2438,24 +2553,38 @@ local function OrderNamed(poster, id)
 end
 
 --- Wanted PvP: a kill of someone's on a multi-kill order (F with its time, field 7).
-local function OnFulfilKill(sender, o, f)
+function Multi.OnFulfilKill(sender, o, f)
     local now = time()
     local at = math.min(Int(f[7], 0, 2 ^ 31) or now, now)
-    local value = GK.KillValue(o, sender)
-    local ok, done = AddHit(o, sender, at)
+    local helpers = ReadHelpers(f[6], sender)           -- who was with them: they share this kill
+    local each = math.floor(GK.KillValue(o, sender) / (1 + #(helpers or {})))
+    local ok, done = Multi.AddHit(o, sender, at, helpers)
     if not ok then return end
     Touched()
     if done then o.doneZone = GK.Clean(f[5], 40) end
-    local got, need = GK.KillsGot(o), GK.KillsFor(o)
-    AddFeed({ t = at, who = sender, kind = done and "F" or "FK", n = o.n, c = o.c, l = o.l, p = value,
-        z = GK.Clean(f[5], 40), own = o.by == sender or nil, k = got, kk = need })
-    LIB.Fire("GKP_ORDER_DONE", sender, nil, o.n, value, nil, o.c, GK.Clean(f[5], 40), GK.OrderConcerns(o) or nil,
-        need, got)
     local me = LIB.Me()
+    local withUs = false
+    for _, h in ipairs(helpers or {}) do withUs = withUs or LIB.IsMyStoredName(h) end
+    local got, need = GK.KillsGot(o), GK.KillsFor(o)
+    AddFeed({ t = at, who = sender, kind = done and "F" or "FK", n = o.n, c = o.c, l = o.l, p = each,
+        z = GK.Clean(f[5], 40), own = o.by == sender or nil, k = got, kk = need, h = helpers })
+    LIB.Fire("GKP_ORDER_DONE", sender, helpers, o.n, each, withUs or nil, o.c, GK.Clean(f[5], 40),
+        GK.OrderConcerns(o) or nil, need, got)
+    -- with them on it: our part of that kill, on our profile as on the killer's (not on our own order)
+    if withUs and o.by ~= me then
+        local mine = 0
+        for _, k in pairs(o.kl or {}) do
+            for _, h in ipairs(k.w or {}) do if LIB.IsMyStoredName(h) then mine = mine + 1 end end
+        end
+        if mine == 1 and not (o.hits and (o.hits[me] or 0) > 0) then GK.char.done = (GK.char.done or 0) + 1 end
+        GK.char.won = (GK.char.won or 0) + each
+        GK.SendBoard()
+    end
     if o.by == me then SendOrder(o) end               -- the poster's tally settles it for whoever was away
     if done then
         local share = (o.by == me and (o.reward or 0)) or (o.pot and o.pot[me]) or 0
-        if o.by == me or share > 0 then GK.CompleteLetter(o) end
+        local inIt = (GK.KillShares(o)[me] or 0) > 0
+        if o.by == me or share > 0 or inIt then GK.CompleteLetter(o) end
         if share > 0 then Owing(o) end
     end
 end
@@ -2463,7 +2592,7 @@ end
 local function OnFulfil(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
     if not o or o.state ~= "o" then return end      -- the first one we hear of wins
-    if GK.KillsFor(o) > 1 then return OnFulfilKill(sender, o, f) end
+    if GK.KillsFor(o) > 1 then return Multi.OnFulfilKill(sender, o, f) end
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", sender, time(), GK.Clean(f[5], 40)
     o.helpers = ReadHelpers(f[6], sender)
     Touched()
@@ -2871,7 +3000,7 @@ local function SayOwn(atLogin)
             if GK.KillsFor(o) > 1 then
                 -- Wanted PvP: our kills on a multi-kill order of someone else's, each again (OurHitTexts)
                 if o.by ~= me and o.hits and (o.hits[me] or 0) > 0 then
-                    for _, text in ipairs(OurHitTexts(o)) do Paced(function() return text end) end
+                    for _, text in ipairs(Multi.OurHitTexts(o)) do Paced(function() return text end) end
                 end
             elseif o.doneBy == me and o.by ~= me and o.state == "d" then
                 Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)) or nil end)
