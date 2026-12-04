@@ -512,7 +512,7 @@ local function BuildOrders()
     end
     orders.none = Text(p, GK.FADED, GK.TEXT_FONT, 11)
     orders.none:SetPoint("TOPLEFT", 10, -BAND_H - 12)
-    orders.none:SetText("No open kill orders.")
+    orders.none:SetText("No open kill orders in your guild.")
     return orders
 end
 
@@ -741,10 +741,37 @@ end
 --- How many of the guild are in the game, in words; nothing when the game has not been told yet (the
 --- roster is the game's to ask for, and it has asked by the time its guild window is open).
 local function Online()
-    -- Wanted PvP: the community heard in the last ten minutes (Public.lua), not the guild roster
-    local n = GK.PublicOnline and GK.PublicOnline() or 0
-    if not GK.InCommunity() then return "not on the channel yet" end
-    return ("%d heard lately"):format(n)
+    local ok, total, online = pcall(GetNumGuildMembers)
+    if not ok or type(total) ~= "number" or type(online) ~= "number" or Secret(total) or Secret(online) or total < 1 then
+        return ""
+    end
+    return ("%d of %d online"):format(online, total)
+end
+
+-- Wanted PvP: this tab sits in the game's guild window, so it is the guild's alone (2026-12-04: "il faut que ce soit
+-- uniquement pour la guilde, cette fenêtre-là"): the leaderboard of its members, its kill orders, its news, your
+-- place among them. Wanted PvP's own window keeps everyone's. Who is in the guild: the game's roster (GK.Lib's
+-- IsGuildie), which the guild window has the game fill as it opens.
+local function Ours(key)
+    return type(key) == "string" and (LIB.IsMyStoredName(key) or LIB.IsGuildie(key)) or false
+end
+
+--- A kill order of the guild's: posted by one of us, gold put in it by one, or got by one.
+local function OursOrder(o)
+    if Ours(o.by) then return true end
+    for who in pairs(o.pot or {}) do if Ours(who) then return true end end
+    if Ours(o.doneBy) then return true end
+    for _, k in ipairs(o.helpers or {}) do if Ours(k) then return true end end
+    for k in pairs(o.hits or {}) do if Ours(k) then return true end end
+    return false
+end
+
+--- A line of the news about one of us: theirs, or one of us with them (with: who else was on a kill).
+local function OursLine(e, with)
+    if Ours(e.who) then return true end
+    for _, k in ipairs(with or {}) do if Ours(k) then return true end end
+    for _, k in ipairs(type(e.h) == "table" and e.h or {}) do if Ours(k) then return true end end
+    return false
 end
 
 --- Where a score stands between two titles: the points your title starts at, and the next title's
@@ -771,7 +798,8 @@ end
 Fill = function()
     local you, orders, board = view.you, view.orders, view.board
     local me, c, week = LIB.Me(), GK.char, GK.Week()
-    view.guild:SetText("Wanted PvP")
+    local guildName = GetGuildInfo and GetGuildInfo("player")
+    view.guild:SetText(type(guildName) == "string" and not Secret(guildName) and guildName ~= "" and guildName or "Your guild")
     view.resets:SetText(WeekEnds())
     view.online:SetText(Online())
 
@@ -788,14 +816,14 @@ Fill = function()
     you.bar:SetShown(part > 0)
     you.bar:SetWidth(math.max(1, you.barW * part))
     you.next:SetText(nextAt and ("%d more to %s"):format(nextAt - points, nextName) or "The highest title there is.")
-    local thisWeek = GK.Board(true)
+    local thisWeek = GK.Board(true, Ours)
     for i, n in ipairs({ week.p or 0, week.k or 0, week.d or 0, week.a or 0, c.spree or 0 }) do
         you.nums[i]:SetText(tostring(n))
     end
     you.nums[6]:SetText("#" .. Place(thisWeek))
     you.labels[6]:SetText(("of %d"):format(#thisWeek))
 
-    local news = GK.LatestNews(NEWS)
+    local news = GK.LatestNews(NEWS, OursLine)
     for i, row in ipairs(you.news) do
         local it = news[i]
         row:SetShown(it ~= nil)
@@ -824,8 +852,11 @@ Fill = function()
     -- other colour, and when where an open one says its bounty; a click opens it as it does the others.
     -- Only the open ones stood here, so an order somebody got was gone from the page the moment it was
     -- ("det er mer listene og oversikten", the owner, 2026-11-14).
-    local open = GK.OpenOrders()
-    local got = GK.FulfilledLately(1)[1]
+    local open, got = {}, nil
+    for _, o in ipairs(GK.OpenOrders()) do if OursOrder(o) then open[#open + 1] = o end end
+    for _, o in ipairs(GK.FulfilledLately(20)) do
+        if OursOrder(o) then got = o break end
+    end
     local shown = { got }
     for _, o in ipairs(open) do
         if #shown >= ORDERS then break end
@@ -865,7 +896,7 @@ Fill = function()
 
     -- the leaderboard: the top three wear their seals, and you are always on it - in the last row,
     -- when you are further down than the column is long
-    local list = weekly and thisWeek or GK.Board(false)
+    local list = weekly and thisWeek or GK.Board(false, Ours)
     local place = Place(list)
     for i, row in ipairs(board.rows) do
         local at2 = (i == BOARD and place > BOARD) and place or i
@@ -988,7 +1019,8 @@ local function MakeTab()
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(GK.TAG)
-        GameTooltip:AddLine("Your week, the kill orders, the leaderboard and guild chat on one page.", 1, 1, 1, true)
+        GameTooltip:AddLine("Your guild's kill orders, leaderboard and news, with guild chat, on one page.", 1, 1, 1, true)
+        GameTooltip:AddLine("Everyone's is in Wanted PvP's own window (/wpvp).", nil, nil, nil, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)

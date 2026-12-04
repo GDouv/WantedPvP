@@ -1,5 +1,11 @@
 # Changelog
 
+## Wanted PvP 2.3.0
+
+- **A volume of its own.** Settings, Notifications, Sound: one slider for every sound of Wanted PvP, 60% to begin with. They all went through the game's Master channel, past its Effects slider, which is why they were so loud. While a sound of ours plays, it goes through the game's Dialog channel at this volume, and your own Dialog volume comes back a few seconds after; at 100%, or with the game's Dialog sound off, they play on Master as before. A reload in the middle puts your Dialog volume back at the next login.
+- **Hear any sound from the settings.** A play button beside every sound: each moment on Mine and Community (its call and its effect's sounds, as the splash or the toast plays them), each warning's pick on Warnings, and a kill spree's beside the volume.
+- **The guild window's tab is your guild's.** In the game's Guild & Communities window, the Wanted PvP tab shows your guild alone: its leaderboard (and your place on it), its kill orders, its news, its name and who is online. Wanted PvP's own window still shows everyone.
+
 ## Wanted PvP 2.2.0 (based on Grudgekeeper 1.15.0)
 
 Grudgekeeper 1.15.0 by vebjorn, merged in. What it brings, as Wanted PvP has it:

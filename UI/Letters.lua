@@ -285,7 +285,7 @@ end
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
 -- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0" }
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0", "2.3.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -364,6 +364,11 @@ local NEWS_WORDS = {
         "",
         "Kill orders have a Done view, Shame and Kudos share one tab, and a renamed character keeps its score. The patch notes say the rest.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.2.0") end },
+    ["2.3.0"] = { "A quieter Sheriff", {
+        "My sounds were too loud. They have a volume of their own now, under Settings, Sound, and every one can be heard there before you choose.",
+        "",
+        "And the tab in your guild window shows your guild alone.",
+    }, "seal_red", "Settings", function() GK.OpenOptions("Sound") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -484,8 +489,17 @@ local PATCH_NOTES = {
             { "Fixes", "Your pet's damage counts for an assist, scores are harder to cheat, the near-target bubble keeps its click." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Quick setup") end } },
+    ["2.3.0"] = { "4 December 2026", {
+        { "New", {
+            { "Volume", "One slider for every sound of Wanted PvP, under Settings, Sound. 60% to begin with." },
+            { "Hear it", "A play button beside every sound in the settings." },
+        } },
+        { "Changed", {
+            { "Guild window", "The Wanted PvP tab in the game's guild window shows your guild alone." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Sound") end } },
 }
-local PATCH_LATEST = "2.2.0"
+local PATCH_LATEST = "2.3.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390

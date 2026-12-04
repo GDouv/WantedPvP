@@ -32,6 +32,7 @@ CurseForge app does all of this by itself.
 - **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it, shared with their group.
 - **Bounties on trust.** An order's card shows how its poster has paid bounties lately.
 - **Shame and Kudos notes are yours alone** unless you choose to share them.
+- **Its own volume.** One slider for every sound (Settings, Sound), and a play button beside each sound to hear it.
 - **Anti-spam.** 30 messages per sender per 10 seconds; `/wpvp ignore <name>` drops a player and what they shared.
 - **Private communities.** `/wpvp channel <name>` gives a group of friends a community of its own.
 

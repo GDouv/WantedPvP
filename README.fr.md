@@ -29,6 +29,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 - **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit, partagée avec les membres de son groupe présents (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
 - **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment.
 - **Notes Shame et Kudos personnelles** par défaut (partage au choix : Settings, Sharing).
+- **Volume propre à l'addon** : un curseur pour tous les sons (Settings, Sound), et un bouton ▶ à côté de chaque son pour l'écouter.
 - **Anti-spam** : 30 messages par joueur et par 10 secondes ; `/wpvp ignore <nom>`.
 - **Communautés privées** : `/wpvp channel <nom>`.
 

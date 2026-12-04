@@ -321,7 +321,7 @@ function P.Cues(frame, fx, age)
         -- not on a silent one: its side's Play sounds or its box off, or a sample's second (Announce.lua, Muted)
         if not frame.silent then
             local cue = list[n][2]
-            PlaySoundFile(type(cue) == "number" and cue or MEDIA .. "sfx\\" .. cue .. ".mp3", "Master")
+            GK.PlayFile(type(cue) == "number" and cue or MEDIA .. "sfx\\" .. cue .. ".mp3")   -- at our volume
         end
         n = n + 1
     end

@@ -168,6 +168,7 @@ local defaults = {
     guildZoneOnly = true,    -- a member's only when they are in your zone
     communityCloseOnly = false, -- a member's only when they are in your guild or on your friends list (Announce.lua)
     publicOff = false,
+    soundVolume = 0.6,       -- every sound of ours, 0 to 1 (GK.SoundChannel); 1 is the game's Master volume, as before
     splashSize = "medium",   -- the splash: "large", "medium" or "small" (Announce.lua, GK.SPLASH_SIZES)
     splashInFight = "small", -- in a fight: "small" at the top, "toast", "wait" for its end, or "same"
     shareNotes = false,      -- my Shame and Kudos notes, marks and votes go to everyone (Notes.lua, GK.SharesNotes)       -- true: the public channel is left, nothing is shared or heard (Public.lua)
@@ -1169,10 +1170,88 @@ function GK.Coins(copper, height)
     return GK.MoneyText(copper)
 end
 
+-- ---------------------------------------------------------------------------
+-- Wanted PvP: the addon's own volume (2026-12-04: "les sons de l'add-on sont très forts ... un curseur pour le
+-- réglage du son de tous les sons de l'add-on")
+-- ---------------------------------------------------------------------------
+-- The game plays a sound at its channel's volume and has no volume for one sound. Every sound of ours used the
+-- Master channel, past the game's Effects slider, at the loudest the game has. So while a sound of ours plays, it
+-- goes through the Dialog channel, set to our own volume (GK.db.soundVolume) for those few seconds; the player's
+-- own Dialog volume comes back VOLUME_HOLD seconds after the last of ours started. Kept in the saved file while it
+-- is lowered, so a reload or a crash in the middle puts it back at the next login. With the game's Dialog sound
+-- off, or 100%, ours go through Master as before.
+local VOLUME_CVAR, VOLUME_ON = "Sound_DialogVolume", "Sound_EnableDialog"
+local VOLUME_HOLD = 9
+local volumeUntil, volumeTicking = 0, false
+
+local function CVar(name)
+    local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+    if not get then return nil end
+    local ok, v = pcall(get, name)
+    return ok and v or nil
+end
+
+local function SetCVarSafe(name, value)
+    local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+    if not set then return false end
+    return (pcall(set, name, value))
+end
+
+--- Whether our volume can apply: the game's Dialog sound and all its sound on.
+function GK.VolumeCanApply()
+    return CVar(VOLUME_ON) == "1" and CVar("Sound_EnableAllSound") ~= "0" and CVar(VOLUME_CVAR) ~= nil
+end
+
+--- The player's own Dialog volume back, where ours stood.
+local function RestoreVolume()
+    if GK.db and GK.db.dialogVolumeSaved then
+        SetCVarSafe(VOLUME_CVAR, GK.db.dialogVolumeSaved)
+        GK.db.dialogVolumeSaved = nil
+    end
+end
+GK.RestoreVolume = RestoreVolume
+
+local function VolumeTick()
+    local left = volumeUntil - GetTime()
+    if left > 0.05 then
+        C_Timer.After(left, VolumeTick)
+        return
+    end
+    volumeTicking = false
+    RestoreVolume()
+end
+
+--- The channel for a sound of ours about to play, our volume set on it. "Master" where ours can't apply.
+function GK.SoundChannel()
+    local vol = tonumber(GK.db and GK.db.soundVolume) or 1
+    if vol >= 0.995 or not GK.VolumeCanApply() then return "Master" end
+    if not GK.db.dialogVolumeSaved then GK.db.dialogVolumeSaved = CVar(VOLUME_CVAR) end
+    if not SetCVarSafe(VOLUME_CVAR, ("%.2f"):format(math.max(0, vol))) then
+        GK.db.dialogVolumeSaved = nil
+        return "Master"
+    end
+    volumeUntil = GetTime() + VOLUME_HOLD
+    if not volumeTicking then
+        volumeTicking = true
+        C_Timer.After(VOLUME_HOLD, VolumeTick)
+    end
+    return "Dialog"
+end
+
+--- A sound of ours: a file (path or file id) or a sound kit id, at our volume. Returns what the game returns.
+function GK.PlayFile(file)
+    if not (file and PlaySoundFile) then return false end
+    return pcall(PlaySoundFile, file, GK.SoundChannel())
+end
+function GK.PlayKit(id)
+    if not (id and PlaySound) then return false end
+    return pcall(PlaySound, id, GK.SoundChannel())
+end
+
 function GK.Sound(kit)
     if not (GK.db and GK.db.sound) then return end
     local id = SOUNDKIT and SOUNDKIT[kit]
-    if id then pcall(PlaySound, id, "Master") end
+    if id then GK.PlayKit(id) end
 end
 
 -- A sound you pick for a warning (a Shame player joining your group, 2026-11-08: "spille denne ... eller
@@ -1385,7 +1464,7 @@ local function PlayCall(call)
     local run = { handles = {} }
     local function Strike(file)
         if run.stopped then return false end
-        local ok, played, handle = pcall(PlaySoundFile, file, "Master")
+        local ok, played, handle = GK.PlayFile(file)
         if not (ok and played) then return false end
         if handle then run.handles[#run.handles + 1] = handle end
         return true
@@ -1425,7 +1504,7 @@ function GK.PlayChoice(key)
     if kind == "kit" then
         local id = SOUNDKIT and SOUNDKIT[name]
         if not id then return false end
-        local ok, played, handle = pcall(PlaySound, id, "Master")
+        local ok, played, handle = GK.PlayKit(id)
         if not ok then return false end
         return played ~= false, handle
     elseif kind == "file" then
@@ -1441,7 +1520,7 @@ function GK.PlayChoice(key)
         file = shared and shared[name]
     end
     if not (file and PlaySoundFile) then return false end
-    local ok, played, handle = pcall(PlaySoundFile, file, "Master")
+    local ok, played, handle = GK.PlayFile(file)
     if not (ok and played) then return false end
     return true, handle
 end
@@ -1609,10 +1688,11 @@ end
 -- score is kept, and they are back on it at 10. A row that never said its level stays; you always do.
 local BOARD_MIN_LEVEL = 10
 
-function GK.Board(weekly)
+--- only: keep(who) for a board of some of them (Wanted PvP: the guild window's tab, its guild alone).
+function GK.Board(weekly, only)
     local list, me, week = {}, LIB.Me(), GK.WeekId()
     for who, r in pairs(GK.Store().board) do
-        if who ~= me and (r.l or BOARD_MIN_LEVEL) >= BOARD_MIN_LEVEL then
+        if who ~= me and (r.l or BOARD_MIN_LEVEL) >= BOARD_MIN_LEVEL and (not only or only(who)) then
             local p, k, d, a = r.p or 0, r.k or 0, r.d or 0, r.a
             if weekly then
                 if r.wid == week then p, k, d, a = r.wp or 0, r.wk or 0, r.wd or 0, r.wa
@@ -2169,6 +2249,9 @@ function GK.WarnAs(key, text, urgent, ownSound, target, soundKey)
     return false
 end
 
+-- Wanted PvP: logging out with a sound of ours still playing: the player's own Dialog volume back now
+LIB.On("PLAYER_LOGOUT", function() if GK.RestoreVolume then GK.RestoreVolume() end end)
+
 -- ---------------------------------------------------------------------------
 -- Startup
 -- ---------------------------------------------------------------------------
@@ -2221,6 +2304,8 @@ LIB.On("PLAYER_LOGIN", function()
     MoveRevenge(WantedPvPDB)
     GK.db = LIB.PrepareDB(WantedPvPDB, defaults, nil, 1)
     GK.db.notifyV2 = true
+    -- Wanted PvP: the player's Dialog volume, if a reload or a crash came while ours stood on it (GK.SoundChannel)
+    if GK.db.dialogVolumeSaved then GK.RestoreVolume() end
     WantedPvPDB = GK.db
     GK.UseLook(GK.db.look)
     GK.char = LIB.PrepareDB(WantedPvPCharDB, charDefaults, nil, 1)

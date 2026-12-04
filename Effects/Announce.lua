@@ -79,6 +79,45 @@ local function PlayVoice(item)
     if not item.silent then GK.PlayChoice(DEFAULT_SOUNDS[item.sound]) end
 end
 
+-- ---------------------------------------------------------------------------
+-- Wanted PvP: a moment's sound, heard from the settings (the ▶ beside its box, Options.lua)
+-- ---------------------------------------------------------------------------
+-- What a moment sounds like: its call (DEFAULT_SOUNDS) at its effect's voice time, and its effect's cues on their
+-- beats - yours as a splash plays them, a guildie's as a toast does. Always heard, whatever the boxes say: it is
+-- what the box would let through; at our volume (GK.SoundChannel). A new preview stops the one before.
+local PREVIEW = {
+    spree = { call = "butcher", fx = "butcher_bloom", toast = "spree_burn" },
+    rank = { call = "rank", fx = "rank", toast = "rank" },
+    order = { call = "order", fx = "order_fulfilled", toast = "order_fulfilled" },
+    revenge = { call = "revenge", fx = "revenge", toast = "revenge" },
+    grudge = { call = "grudge", fx = "deathlist", toast = "deathlist" },
+    ended = { call = "ended", fx = "ended_shatter", toast = "ended_shatter" },
+    tormentor = { call = "tormentor", fx = "tormentor", toast = "tormentor" },
+}
+local previewRun = 0
+function GK.PreviewMoment(moment, mine)
+    local p = PREVIEW[moment]
+    if not p then return false end
+    previewRun = previewRun + 1
+    local run = previewRun
+    local fx = mine ~= false and GK.FX and GK.FX[p.fx] or (GK.TOASTFX and GK.TOASTFX[p.toast]) or (GK.FX and GK.FX[p.fx])
+    local function At(t, fn)
+        if (tonumber(t) or 0) <= 0 then return fn() end
+        C_Timer.After(t, function() if run == previewRun then fn() end end)
+    end
+    local call = DEFAULT_SOUNDS[p.call]
+    if call and call ~= "off" and not (fx and fx.voice == false) then
+        At(fx and tonumber(fx.voice) or 0, function() GK.PlayChoice(call) end)
+    end
+    for _, cue in ipairs(fx and fx.cues or {}) do
+        local what = cue[2]
+        At(cue[1], function()
+            GK.PlayFile(type(what) == "number" and what or MEDIA .. "sfx\\" .. what .. ".mp3")
+        end)
+    end
+    return true
+end
+
 --- Whether an announcement may come now, by its when-setting and where we are.
 function GK.AnnounceAllowed(when, inCombat, inInstance)
     if when == "noCombat" then return not inCombat end

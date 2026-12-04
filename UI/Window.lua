@@ -802,7 +802,7 @@ local function EndedDeaths(feed)
     return said
 end
 
-local function NewsItems(limit)
+local function NewsItems(limit, keep)
     local items = {}
     local feed = GK.Store().feed
     local groupOf, ended = KillGroups(feed), EndedDeaths(feed)
@@ -842,6 +842,8 @@ local function NewsItems(limit)
                 if h ~= e then with[#with + 1] = h.who end
             end
         end
+        -- Wanted PvP: the guild window's tab keeps only its guild's lines (keep(e, with): GuildTab.lua)
+        if keep and e ~= UNSAID and not keep(e, with) then e = UNSAID end
         -- your own news says You: your full name and surname first left "Critical Mango killed Seedkek..."
         -- no room for whom (the owner, 2026-11-06)
         local mine = e.who ~= nil and LIB.IsMyStoredName(e.who)
@@ -993,8 +995,8 @@ local function NewsPageItems()
 end
 
 --- The latest n lines of the guild's news, worded as the News page words them, the newest first.
-function GK.LatestNews(n)
-    return (NewsItems(n))
+function GK.LatestNews(n, keep)
+    return (NewsItems(n, keep))
 end
 
 --- The leaderboard's resets-in text, after its links.

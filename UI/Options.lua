@@ -177,6 +177,12 @@ end
 -- What stands on a row after its label, x from the row's left.
 local function Drop(x, w, cell) return { kind = "drop", x = x, w = w, cell = cell } end
 local function Tick(x, w, check) return { kind = "tick", x = x, w = w, check = check } end
+-- Wanted PvP: a ▶ that plays what the row sounds like (play()), and a slider (Volume)
+local function Play(x, play, tip) return { kind = "play", x = x, w = 22, play = play, tip = tip } end
+local function Slide(x, w, get, set) return { kind = "slider", x = x, w = w, get = get, set = set } end
+
+--- The moment a sound box is for, by its setting ("spreeSound", "rankSoundGuild"): Announce.lua's PREVIEW keys.
+local function MomentOf(sound) return (sound:gsub("SoundGuild$", ""):gsub("Sound$", "")) end
 
 local function Columns(...)
     local row = { kind = "columns", at = {} }
@@ -213,7 +219,8 @@ end
 --- A row of Mine: splash, toast or off, and its sound.
 local function MineMoment(label, setting, sound)
     return { kind = "line", label = label, stripe = true, parts = { Drop(268, 118, Cell(setting, STYLES)),
-        Tick(420, 52, SoundBox(label, sound, "mineSounds", setting)) } }
+        Tick(420, 52, SoundBox(label, sound, "mineSounds", setting)),
+        Play(476, function() GK.PreviewMoment(MomentOf(sound), true) end, label) } }
 end
 
 --- What you share (Core.lua, GK.Mode), Mode until 2026-11-24: on Quick setup and on Sharing, one setting. It decides
@@ -286,7 +293,8 @@ local function GuildMoment(label, setting, sound, from)
             GK.db[setting] = on and "toast" or "off"
             GK.Changed()
         end }
-    local parts = { Tick(230, 52, toast), Tick(298, 52, SoundBox(label, sound, "guildSounds", setting)) }
+    local parts = { Tick(230, 52, toast), Tick(298, 52, SoundBox(label, sound, "guildSounds", setting)),
+        Play(350, function() GK.PreviewMoment(MomentOf(sound), false) end, label) }
     if from then parts[#parts + 1] = Drop(378, 182, from) end
     return { kind = "line", label = label, stripe = true, parts = parts }
 end
@@ -300,7 +308,10 @@ end
 
 local function WarnRow(setting, label, sound, help, tag)
     local parts = { Drop(282, 106, Cell(setting, WARN_WAYS, function() return GK.WarnStyle(setting) end)) }
-    if sound then parts[#parts + 1] = Drop(404, 158, sound) end
+    if sound then
+        parts[#parts + 1] = Drop(404, 136, sound)
+        parts[#parts + 1] = Play(544, function() GK.PreviewSound(sound.get()) end, label)
+    end
     return { kind = "line", label = label, help = help, tag = tag, stripe = true, height = help and 56 or 44,
         parts = parts }
 end
@@ -427,6 +438,24 @@ function GK.SettingsChapters()
           intro = "When it happens to another Wanted PvP player.", rows = guild },
         { group = "NOTIFICATIONS", name = "Warnings", title = "Warnings",
           intro = "Who is near, and who joins your group.", rows = warnings },
+        -- Wanted PvP: one volume for every sound of ours (Core.lua, GK.SoundChannel), 2026-12-04
+        { group = "NOTIFICATIONS", name = "Sound", title = "Sound",
+          intro = "How loud Wanted PvP is: every splash, toast, warning and letter.",
+          rows = {
+            { kind = "line", label = "Volume", height = 54,
+              help = "Your own sounds and other players', the warnings and the ledger's.",
+              parts = {
+                Slide(268, 190, function() return math.floor((tonumber(GK.db.soundVolume) or 0.6) * 100 + 0.5) end,
+                    function(v) GK.db.soundVolume = v / 100 end),
+                Play(520, function() GK.PreviewMoment("spree", true) end, "A kill spree") } },
+            Ruled(),
+            Fact("Dialog sound in the game", function()
+                if GK.VolumeCanApply() then return "On" end
+                return "Off: sounds play at full volume", true
+            end),
+            Note("They play on the game's Dialog channel at this volume for a few seconds, then your Dialog volume comes back."),
+            Note("At 100% they play on Master, as before. The play buttons on Mine, Community and Warnings let you hear each one."),
+          } },
         { group = "GENERAL", name = "Letters", title = "Letters", intro = "Sealed letters from the Sheriff.",
           rows = {
             Check("anyLetters", "Letters", "News as small sealed letters.", false,
@@ -520,7 +549,7 @@ function GK.SettingsChapters()
           rows = {
             Check("inspectTab", "Tab on the Inspect window", "Their record and score, right there."),
             { kind = "check", key = "guildButton", label = "Tab on the guild window",
-              help = "Only in a guild: your week, the kill orders, the leaderboard and guild chat.",
+              help = "Only in a guild: your guild's kill orders, leaderboard and news, with guild chat.",
               get = function() return GK.db.guildButton ~= false end,
               set = function(on)
                   GK.db.guildButton = on and true or false
@@ -675,6 +704,57 @@ local function Tip(owner, first, second)
     GameTooltip:Show()
 end
 
+--- Wanted PvP: a small ▶ that plays a row's sound (part.play), at the addon's volume.
+local function PlayBox(parent, part)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(22, 22)
+    b:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    b:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", function() if part.play then part.play() end end)
+    b:SetScript("OnEnter", function(self)
+        Tip(self, "Hear it", part.tip and ("%s, at the volume set on the Sound page."):format(part.tip) or nil)
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function b:Refresh() end
+    return b
+end
+
+--- Wanted PvP: a slider from 0 to 100, in steps of 5, its value in words beside it (part.get, part.set: 0 to 100).
+local function SlideBox(parent, part)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(part.w + 50, 24)
+    local s = CreateFrame("Slider", nil, f)
+    s:SetOrientation("HORIZONTAL")
+    s:SetSize(part.w, 16)
+    s:SetPoint("LEFT", 0, 0)
+    s:SetMinMaxValues(0, 100)
+    s:SetValueStep(5)
+    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+    s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    local track = s:CreateTexture(nil, "BACKGROUND")
+    track:SetColorTexture(0.67, 0.53, 0.31, 0.6)
+    track:SetHeight(4)
+    track:SetPoint("LEFT", 2, 0)
+    track:SetPoint("RIGHT", -2, 0)
+    f.value = Words(f, 13, GOLD)
+    f.value:SetPoint("LEFT", s, "RIGHT", 10, 0)
+    local filling = false
+    s:SetScript("OnValueChanged", function(_, v)
+        v = math.floor((tonumber(v) or 0) / 5 + 0.5) * 5
+        f.value:SetText(("%d%%"):format(v))
+        if not filling then part.set(v) end
+    end)
+    function f:Refresh()
+        filling = true
+        s:SetValue(part.get())
+        f.value:SetText(("%d%%"):format(part.get()))
+        filling = false
+    end
+    f.slider = s
+    return f
+end
+
 --- One of the game's checkboxes with its words. The whole of it is the click, and the box only shows it.
 local function TickBox(parent, r, width, height)
     local b = CreateFrame("Button", nil, parent)
@@ -790,7 +870,10 @@ local function LineRow(parent, y, r, striped)
     f.parts = {}
     for i, part in ipairs(r.parts) do
         local c
-        if part.kind == "drop" then c = DropBox(f, part) else c = TickBox(f, part.check, part.w, 33) end
+        if part.kind == "drop" then c = DropBox(f, part)
+        elseif part.kind == "play" then c = PlayBox(f, part)          -- Wanted PvP: a row's sound, heard
+        elseif part.kind == "slider" then c = SlideBox(f, part)       -- Wanted PvP: the addon's volume
+        else c = TickBox(f, part.check, part.w, 33) end
         c:SetPoint("LEFT", f, "TOPLEFT", part.x, -middle)
         f.parts[i] = c
     end
