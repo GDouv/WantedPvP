@@ -498,8 +498,15 @@ local PATCH_NOTES = {
             { "Guild window", "The Wanted PvP tab in the game's guild window shows your guild alone." },
         } },
     }, { "Open settings", function() GK.OpenOptions("Sound") end } },
+    ["2.3.1"] = { "5 December 2026", {
+        { "Changed", {
+            { "Done", "Each kill order got says whether its bounty was paid, and its card says who paid." },
+            { "Leaderboard", "Everyone is on it now, a page at a time, not only the top 25." },
+            { "Letters", "They stay by the icon until you read them. Settings, Letters turns it off." },
+        } },
+    } },
 }
-local PATCH_LATEST = "2.3.0"
+local PATCH_LATEST = "2.3.1"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390

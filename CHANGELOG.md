@@ -1,5 +1,11 @@
 # Changelog
 
+## Wanted PvP 2.3.1
+
+- **Done says whether the bounty was paid.** Each row on Kill orders, Done says "Paid", "Partly paid", "To be paid" (within three days of the kill) or "Not paid" (its gold in red), and the card has a Paid row - each payer's own when there are several - and Details for every share. A part counts as paid when its payer marked it or the hunter said the gold came. A multi-kill bounty's row names every hunter.
+- **The whole leaderboard.** It showed the top 25 and you, a guild's worth: a player could be in the News and nowhere on the board. Everyone is on it now, a page at a time.
+- **Letters stay by the icon until you read them.** An unread letter faded from the icon after two minutes, so one that came while you were busy was gone before you saw it; it was still in the pile, which is why the ledger's letter button had some. "Wait until read" is on for everyone once (Settings, Letters turns it off), unread letters of the last day come back by the icon, and the icon stands over the quest tracker and the like.
+
 ## Wanted PvP 2.3.0
 
 - **A volume of its own.** Settings, Notifications, Sound: one slider for every sound of Wanted PvP, 60% to begin with. They all went through the game's Master channel, past its Effects slider, which is why they were so loud. While a sound of ours plays, it goes through the game's Dialog channel at this volume, and your own Dialog volume comes back a few seconds after; at 100%, or with the game's Dialog sound off, they play on Master as before. A reload in the middle puts your Dialog volume back at the next login.

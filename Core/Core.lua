@@ -106,7 +106,8 @@ local defaults = {
     anyLetters = true,       -- letters at all; off, nothing arrives as one (Letters.lua: Add)
     letters = true,          -- kill orders your guildies post arrive as letters
     myLetters = true,        -- a letter for a kill that earns a title, and a death that posts an order
-    keepLetters = false,     -- an unread letter waits by the icon until read; off, it fades after a while (Letters.lua)
+    keepLetters = true,      -- an unread letter waits by the icon until read; off, it fades after a while (Letters.lua).
+                             -- Wanted PvP: on from 2.3.1 - faded after two minutes, a letter was gone before it was seen
     -- The warnings (Settings, Warnings): "screen" by the letter icon, "chat" one line, or "off".
     -- An older saved file holds true or false here: GK.WarnStyle reads true as the row's own way.
     alertNear = "screen",    -- the target of any open kill order is near, or a guildie sees them
@@ -2357,6 +2358,14 @@ LIB.On("PLAYER_LOGIN", function()
     -- Wanted PvP 1.0.2: 1.0.0 and 1.0.1 started with every member's toasts from the whole server; each
     -- account is moved to "only in my zone" once, and keeps what it picks after.
     if not GK.db.publicZone102 then GK.db.guildZoneOnly, GK.db.publicZone102 = true, true end
+    -- Wanted PvP 2.3.1: letters stay by the icon until read, once for every account; the box turns it off again
+    if not GK.db.keepLetters231 then
+        GK.db.keepLetters, GK.db.keepLetters231 = true, true
+        -- and the unread ones of the last day that faded before they were seen come back by the icon
+        for _, L in ipairs(GK.char.letters or {}) do
+            if L.faded and not L.read and time() - (L.t or 0) < GK.DAY then L.faded = nil end
+        end
+    end
     GK.ClaimPC(GK.char)
     GK.ForgetGoneSounds(GK.db)
     SplitSides(GK.db)                                -- after it: a None picked is a box off by then

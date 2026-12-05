@@ -397,12 +397,17 @@ local function DoneItems()
     local items = {}
     for _, o in ipairs(GK.FulfilledLately(nil, DONE_DAYS * GK.DAY)) do
         local mine = LIB.IsMyStoredName(o.doneBy)
-        local bits = { (mine and "you" or GK.Show(o.doneBy)) .. " got them" }
+        local bits = { (GK.KillsFor(o) > 1 and GK.GotBy(o, true)                    -- Wanted PvP: each hunter's kills
+            or (mine and "you" or GK.Show(o.doneBy))) .. " got them" }
         if o.doneZone and o.doneZone ~= "" then bits[#bits + 1] = o.doneZone end
         bits[#bits + 1] = GK.Ago(o.doneAt)
         local pot = GK.Pot(o)
+        -- Wanted PvP: whether its bounty was paid (GK.PaidState), at the head of the line under the name
+        local state = pot > 0 and GK.PaidState(o) or nil
+        if state and state ~= "none" then table.insert(bits, 1, (GK.PAID_WORDS[state]:gsub("^%l", string.upper))) end
         items[#items + 1] = { key = "d:" .. o.key, name = GK.Show(o.n), class = o.c, face = { key = o.n, c = o.c },
             desc = Short(o.l, o.c, o.r), sub = table.concat(bits, " - "), right = pot > 0 and GK.Coins(pot) or "",
+            rightColour = (state == "unpaid" and BLOOD) or nil,
             select = DoneSpec(o), ts = o.doneAt, own = mine or nil }
     end
     return items, "No kill order got in the last week. The open ones are under All."
@@ -462,9 +467,11 @@ local function BoardItems()
             select = { kind = "record", key = r.who } }
     end
     local weekly = guildView ~= "all"
-    -- the top LIST_MAX, and you under them at your own place if you are further down
+    -- Wanted PvP: everyone, a page at a time (2026-12-05: a friend in the News was nowhere on the board - it showed
+    -- the top LIST_MAX alone, a guild's worth, and a public board is longer). BOARD_SHOWN only bounds it.
+    local BOARD_SHOWN = 1200
     for i, r in ipairs(GK.Board(weekly)) do
-        if i <= LIST_MAX or r.me then Add(r, r.p, r.k, r.d, r.a, i) end
+        if i <= BOARD_SHOWN or r.me then Add(r, r.p, r.k, r.d, r.a, i) end
     end
     -- This week a short board fills its first page with the rest of the guild, at nothing yet: three rows
     -- and six empty ones under them looked like a list that hadn't loaded ("vis this week leaderboard folk
@@ -1368,7 +1375,23 @@ local function DetailCard(spec)
             if oweRow then order[1] = oweRow end
             order[#order + 1] = { "Posted by", ("%s, %s"):format(poster, GK.Ago(o.t)) }
             if o.note and o.note ~= "" then order[#order + 1] = { "Why", o.note } end
+            -- Wanted PvP: the bounty paid or not, each payer's own (GK.PaidState), and Details to see all of it
+            local state, paidN, dueN, each = GK.PaidState(o)
+            if state and state ~= "none" then
+                local per = {}
+                for _, e in ipairs(each) do
+                    per[#per + 1] = ("%s %s"):format(LIB.IsMyStoredName(e.who) and "you" or GK.Show(e.who),
+                        GK.PAID_WORDS[e.state])
+                end
+                order[#order + 1] = { "Paid", ("%s (%d of %d parts)%s"):format(GK.PAID_WORDS[state], paidN, dueN,
+                    #per > 1 and (": " .. table.concat(per, ", ")) or "") }
+            end
             rich.sections = { { head = "The order", kind = "facts", rows = order } }
+            if pot > 0 and GK.ShowBountyDetails then
+                rich.sections[1].edit = { "Details", function()
+                    GK.ShowBountyDetails(o, win and win:IsShown() and win or nil)
+                end }
+            end
             local potRows = GK.PotRows(o)
             if potRows then rich.sections[2] = { head = "The pot", kind = "facts", rows = potRows } end
             return d

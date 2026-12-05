@@ -1343,6 +1343,38 @@ function GK.PayRecord(who)
     return paid, owed, list
 end
 
+--- Wanted PvP: where a fulfilled order's bounty stands, all its payers together: "paid", "part" (some of its parts),
+--- "due" (none yet, within GK.PAY_GRACE of the kill), "unpaid", "none" (no gold on it, or only the hunter's own), or
+--- nil while it is open. Then the parts paid and due, and each payer's own state { who, state = "paid"|"part"|"due"|
+--- "unpaid", paid, due }. A part counts as paid when the payer marked it or the hunter said it came (I).
+function GK.PaidState(o)
+    if not (o and o.doneBy and (o.state == "d" or o.state == "p")) then return nil end
+    local payers = {}
+    if (o.reward or 0) > 0 then payers[#payers + 1] = o.by end
+    for who, copper in pairs(o.pot or {}) do if (copper or 0) > 0 and who ~= o.by then payers[#payers + 1] = who end end
+    table.sort(payers)
+    local late = time() - (o.doneAt or time()) > GK.PAY_GRACE
+    local allPaid, allDue, each = 0, 0, {}
+    for _, who in ipairs(payers) do
+        local given, paid, due = Given(o, who), 0, 0
+        for _, h in ipairs(GK.Hunters(o)) do
+            if h ~= who and GK.Part(o, given, h) > 0 then
+                due = due + 1
+                if GK.IsPaid(o, who, h) or GK.GotWord(o, who, h) == "r" then paid = paid + 1 end
+            end
+        end
+        if due > 0 then
+            local state = (paid >= due and "paid") or (paid > 0 and "part") or (late and "unpaid") or "due"
+            each[#each + 1] = { who = who, state = state, paid = paid, due = due }
+            allPaid, allDue = allPaid + paid, allDue + due
+        end
+    end
+    if allDue == 0 then return "none", 0, 0, each end
+    local state = (allPaid >= allDue and "paid") or (allPaid > 0 and "part") or (late and "unpaid") or "due"
+    return state, allPaid, allDue, each
+end
+GK.PAID_WORDS = { paid = "paid", part = "partly paid", due = "to be paid", unpaid = "not paid", none = "no bounty to pay" }
+
 --- Kept for callers of 2.0.0: the poster's record, as GK.PayRecord counts it.
 function GK.PaidRecord(by)
     local paid, owed = GK.PayRecord(by)
