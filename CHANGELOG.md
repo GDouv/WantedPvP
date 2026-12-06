@@ -1,5 +1,22 @@
 # Changelog
 
+## Wanted PvP 2.4.0 (based on Grudgekeeper 1.16.0)
+
+Selected parts of Grudgekeeper 1.16.0 by vebjorn, ported by hand. Its public board, the switch that turns it on and the GUILD ONLY / PUBLIC / ONLY YOU labels are left out: on Wanted PvP everything is public already. The bounty cap (1000 gold), the targets (any enemy) and the 7-day orders stay as they were.
+- **The rules, on one sheet.** Kill orders, Rules (or Settings, Public channel, or `/wpvp rules`): who can be a target, the limits, bounties for several kills, how paying works, what refusing costs, and hiding. Every number is read from the rules themselves.
+- **"I won't pay."** A payer who doesn't believe a kill says so on the order's card (or its letter), for each hunter not paid yet. It answers the debt: a refused bounty no longer stops you posting after three days, and it leaves your debts. Paying after all, or "Take it back", undoes it. Refusals are said on the channel (message X) and again at login, so every client counts them.
+- **The refusal lock.** A player who refused at least 3 of the bounties they owed in the past 7 days, and more than half of them, can't post kill orders or add gold until that changes. Every client drops their new orders and new gold meanwhile.
+- **Refusals on the records.** "Pays bounties" counts refused ones (on the order's card, its pot rows, Bounty details and a player's history), Done rows say "Payment refused", and a player's card shows how many of their kills a payer refused this week.
+- **"I was paid" / "I wasn't paid".** On the card of an order you got, as a hunter. A part the hunter says never came counts as not paid on the payer's record, whatever the payer said.
+- **Level check.** A player's score (B) carries their level, which the low-level rule reads. A level that goes down, rises faster than anyone levels (about one level per 3 minutes under 20, one per 10 over, two at once), or differs by more than one from what you see on them hides that player by itself, as an ignore does.
+- **Impossible scores.** A whole record with more points than its kills and assists could make is not believed, as its parts already weren't.
+- **Hidden players.** Settings, Public channel, Manage (or `/wpvp hidden`): everyone you ignore, whose kill orders you hid, or the level check hid, each with Show again. Ignored and hidden players are no longer brought back by another player's relay.
+- **Your row stays in sight** at the foot of every leaderboard page it isn't on, under a line.
+- **Post it** in place of Seal it: a new kill order closes the window; adding to a pot or changing yours keeps it.
+- **When the kill happened.** Done rows, cards and the guild tab say when the target was got, by the hunter's own word (F field 7, C and O field 22), not when you heard of it. The debt lock still counts from when you heard.
+- **Fixes from 1.16.0:** your own Feign Death no longer counts as a death (nor as the enemy's kill); more battleground maps are known; no near warning right after you add someone or post on them; clicking the letter icon with no letters points at the near-target bubble; the leaderboard's "resets in" moves out of the way when the tabs need the room; `/wpvp news <version>` opens an older version's patch notes.
+- Wanted PvP's own fix: a relayed multi-kill order kept its kill count but lost its tally, reason and groups (O now carries fields 19-23).
+
 ## Wanted PvP 2.3.1
 
 - **Done says whether the bounty was paid.** Each row on Kill orders, Done says "Paid", "Partly paid", "To be paid" (within three days of the kill) or "Not paid" (its gold in red), and the card has a Paid row - each payer's own when there are several - and Details for every share. A part counts as paid when its payer marked it or the hunter said the gold came. A multi-kill bounty's row names every hunter.

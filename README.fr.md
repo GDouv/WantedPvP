@@ -27,7 +27,14 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
   de toi (au-dessus, toujours) ; trois nouvelles par jour ; les automatiques durent un jour. Tous les clients rejettent
   celles qui enfreignent ces règles. Masquer les kill orders sur un joueur : clic droit, ou `/wpvp hide <nom>`.
 - **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit, partagée avec les membres de son groupe présents (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
-- **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment.
+- **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment. Une
+  prime due depuis trois jours bloque tes nouvelles kill orders tant qu'elle n'est ni payée ni contestée. Tu ne crois
+  pas à un kill ? « I won't pay » sur sa fiche : ça compte sur ton historique et sur celui du chasseur, et refuser plus
+  de la moitié de tes primes sur 7 jours (au moins 3) bloque un temps tes kill orders et tes ajouts d'or.
+- **Les règles sur une seule fiche** (Kill orders, Rules, ou `/wpvp rules`).
+- **Contrôle de niveau** : un joueur dont le niveau est impossible, ou dont le score ne peut pas venir de ses kills,
+  est masqué automatiquement. Settings, Public channel, Hidden players (ou `/wpvp hidden`) liste tous les joueurs
+  masqués, avec un bouton pour les réafficher.
 - **Notes Shame et Kudos personnelles** par défaut (partage au choix : Settings, Sharing).
 - **Volume propre à l'addon** : un curseur pour tous les sons (Settings, Sound), et un bouton ▶ à côté de chaque son pour l'écouter.
 - **Anti-spam** : 30 messages par joueur et par 10 secondes ; `/wpvp ignore <nom>`.
@@ -38,4 +45,5 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 - `/wpvp` : ouvrir le registre. `/wpvp options` : paramètres.
 - `/wpvp channel`, `/wpvp channel <nom>`, `/wpvp channel default`
 - `/wpvp ignore <nom>`, `/wpvp unignore <nom>`, `/wpvp ignored`
-- `/wpvp hide <nom>`, `/wpvp unhide <nom>`
+- `/wpvp hide <nom>`, `/wpvp unhide <nom>`, `/wpvp hidden`
+- `/wpvp rules`

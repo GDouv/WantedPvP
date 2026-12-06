@@ -285,7 +285,8 @@ end
 -- same day as 1.4.0's (the owner, 2026-11-12: "må vel ha enda en what's new da"). The next one: its id at
 -- the end of NEWS, and its words in NEWS_WORDS.
 -- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
-local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0", "2.3.0" }
+local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0", "2.3.0",
+    "2.4.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -369,6 +370,11 @@ local NEWS_WORDS = {
         "",
         "And the tab in your guild window shows your guild alone.",
     }, "seal_red", "Settings", function() GK.OpenOptions("Sound") end },
+    ["2.4.0"] = { "The rules, written down", {
+        "Every kill order follows rules, and now you can read them: Kill orders, Rules.",
+        "",
+        "Don't believe a kill? Say you won't pay, on its card. But refuse too often and you post nothing for a while.",
+    }, "seal_red", "Rules", function() GK.OpenRules() end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -505,8 +511,29 @@ local PATCH_NOTES = {
             { "Letters", "They stay by the icon until you read them. Settings, Letters turns it off." },
         } },
     } },
+    ["2.4.0"] = { "6 December 2026", {
+        { "New", {
+            { "Rules", "Every rule of kill orders and bounties on one sheet: Kill orders, Rules, or /wpvp rules." },
+            { "I won't pay", "Don't believe a kill? Say so on the order's card. It answers the debt, and it shows on your record and the hunter's." },
+            { "Refusing too much", "Refuse more than half of your bounties this week (at least 3), and you can't post or add gold for a while." },
+            { "I wasn't paid", "As a hunter, say on the card whether the gold came. A part that never came counts as not paid." },
+            { "Hidden players", "Everyone you hid, each to show again: Settings, Public channel, or /wpvp hidden." },
+            { "Level check", "A player whose level can't be true is hidden by itself. So is a score their kills could never make." },
+        } },
+        { "Changed", {
+            { "Your row", "On the leaderboard, your own row stays at the foot of every page it isn't on." },
+            { "Post it", "Posting a new kill order closes the window." },
+            { "Done", "Kill orders got say when the kill happened, not when you heard of it." },
+        } },
+        { "Fixes", {
+            { "Feign Death", "Your own Feign Death no longer counts as a death, nor as a kill for the enemy." },
+            { "Battlegrounds", "More battleground maps are known, so their kills don't count as world PvP." },
+            { "Warnings", "No near warning right after you add someone or post on them." },
+            { "Relays", "A bounty for several kills passed on by another player keeps its kills." },
+        } },
+    }, { "Read the rules", function() GK.OpenRules() end } },
 }
-local PATCH_LATEST = "2.3.1"
+local PATCH_LATEST = "2.4.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -608,15 +635,16 @@ local function NotesUnder(i)
     return t
 end
 
---- Open the patch notes of a version (none: the latest). Drawn anew each time, in the skin of the moment.
-function GK.OpenPatchNotes(version)
-    local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
+--- Draw a sheet in the notes' window: its head, the line under it, and p as PATCH_NOTES keeps a version (p[2] its
+--- parts, p[3] a button, p.thanks a thank you). Drawn anew each time, in the skin of the moment. The patch notes and
+--- Wanted PvP's rules (GK.OpenRules, below) both, as Grudgekeeper 1.16.0 made it.
+local function ShowNotes(head, sub, p)
     if not notes then BuildNotes() end
     local f = notes
     GK.Ink(f.head, GK.INK, GK.TITLE_FONT, 24)
-    f.head:SetText("Patch notes")
+    f.head:SetText(head)
     GK.Ink(f.sub, GK.FADED, GK.TEXT_FONT, 11)
-    f.sub:SetText(("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]))
+    f.sub:SetText(sub)
     local y, n, r = 0, 0, 0
     -- role: what a line is, for tools/smoke_grudgekeeper.py to read (head, lead, text, more)
     local function Put(fs, role, gap)
@@ -696,6 +724,13 @@ function GK.OpenPatchNotes(version)
     f:Show()
     f:Raise()
     return f
+end
+GK.ShowNotes = ShowNotes
+
+--- Open the patch notes of a version (none: the latest).
+function GK.OpenPatchNotes(version)
+    local p = PATCH_NOTES[version or PATCH_LATEST] or PATCH_NOTES[PATCH_LATEST]
+    return ShowNotes("Patch notes", ("Version %s \194\183 %s"):format(version or PATCH_LATEST, p[1]), p)
 end
 
 -- ---------------------------------------------------------------------------
@@ -890,6 +925,7 @@ local function ScrollContent(L)
         body[#body + 1] = ("You owe %s - mail or trade it, and it is marked paid by itself."):format(#debts == 1
             and debts[1] or (table.concat(debts, ", ", 1, #debts - 1) .. " and " .. debts[#debts]))
         buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
+        buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }   -- Wanted PvP (GK.RefusePay)
     elseif not o and L.doneBy ~= me and not helped and owe > 0 and not L.tally then
         body[#body + 1] = " "
         body[#body + 1] = ("You owe them %s - mail or trade it to them, and it is marked paid by itself."):format(

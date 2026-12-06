@@ -475,6 +475,11 @@ function GK.PickRefill()
     if frame and frame:IsShown() then Fill() end
 end
 
+--- Close the window: a new kill order was posted (Post.lua's Seal; Grudgekeeper 1.16.0).
+function GK.ClosePicker()
+    if frame and frame:IsShown() then frame:Hide() end
+end
+
 LIB.On("GROUP_ROSTER_UPDATE", function() GK.GroupChanged() end)
 LIB.On("PLAYER_ENTERING_WORLD", function() GK.GroupChanged() end)
 

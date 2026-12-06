@@ -30,7 +30,13 @@ CurseForge app does all of this by itself.
   day; automatic orders last one day. Every client drops orders that break these rules. Hide every order on a player
   for yourself (right-click, or `/wpvp hide <name>`).
 - **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it, shared with their group.
-- **Bounties on trust.** An order's card shows how its poster has paid bounties lately.
+- **Bounties on trust.** An order's card shows how its poster has paid bounties lately. Owe a bounty for three days
+  and you post nothing new until it is paid or answered. Don't believe a kill? Say "I won't pay" on its card: it counts
+  on your record and the hunter's, and refusing more than half of your bounties in a week (at least 3) stops your
+  posting and backing for a while.
+- **The rules on one sheet** (Kill orders, Rules, or `/wpvp rules`), every number read from the rules themselves.
+- **Level check.** A player whose level can't be true, or whose score their kills could never make, is hidden by
+  itself. Settings, Public channel, Hidden players (or `/wpvp hidden`) lists everyone you hid, to show them again.
 - **Shame and Kudos notes are yours alone** unless you choose to share them.
 - **Its own volume.** One slider for every sound (Settings, Sound), and a play button beside each sound to hear it.
 - **Anti-spam.** 30 messages per sender per 10 seconds; `/wpvp ignore <name>` drops a player and what they shared.
@@ -41,14 +47,18 @@ CurseForge app does all of this by itself.
 - `/wpvp`: open the ledger. `/wpvp options`: settings.
 - `/wpvp channel`, `/wpvp channel <name>`, `/wpvp channel default`
 - `/wpvp ignore <name>`, `/wpvp unignore <name>`, `/wpvp ignored`
-- `/wpvp hide <name>`, `/wpvp unhide <name>`
+- `/wpvp hide <name>`, `/wpvp unhide <name>`, `/wpvp hidden`
+- `/wpvp rules`
 
 ## Code
 
-The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it, and Grudgekeeper 1.15.0 is merged in as
-published too; the other commits are this project's, so every change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list,
-old-version notice), the fair-play rules in `Core/Guild.lua`, the data takeover in `Core/Core.lua`, and
-`_OldData/GrudgekeeperPublic` (the data-only folder). See [CHANGELOG.md](CHANGELOG.md).
+The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it. Grudgekeeper 1.15.0 is merged in
+as published, and 1.16.0 is imported as published on the `upstream` branch with its selected parts ported by hand
+(its public board is not taken: here everything is public already). The other commits are this project's, so every
+change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list, level check, old-version
+notice), the fair-play rules and refusals in `Core/Guild.lua`, `UI/Rules.lua` (the rules and the hidden players),
+`UI/Bounty.lua` (who put gold on a bounty), the data takeover in `Core/Core.lua`, and `_OldData/GrudgekeeperPublic`
+(the data-only folder). See [CHANGELOG.md](CHANGELOG.md).
 
 Français : [README.fr.md](README.fr.md).
 

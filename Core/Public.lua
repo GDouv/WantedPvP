@@ -296,6 +296,17 @@ function GK.IsIgnored(key)
     return type(key) == "string" and type(list) == "table" and list[key] == true
 end
 
+--- Whether a player is hidden by the level check (below), until the player shows them again.
+function GK.LevelFlagged(key)
+    local list = GK.db and GK.db.levelFlags
+    return type(key) == "string" and type(list) == "table" and list[key] ~= nil
+end
+
+--- Whether nothing of this player's is read, from them or passed on by anyone: ignored, or hidden by the level check.
+function GK.Shunned(key)
+    return GK.IsIgnored(key) or GK.LevelFlagged(key)
+end
+
 --- Register a prefix on the channel. onMessage(prefix, text, "CHANNEL", senderKey)
 function GK.PublicRegister(prefix, onMessage)
     local AceComm = LibStub and LibStub("AceComm-3.0", true)
@@ -309,7 +320,7 @@ function GK.PublicRegister(prefix, onMessage)
         if dist ~= "CHANNEL" or type(text) ~= "string" then return end
         local key = LIB.FullName(sender)
         if not key or LIB.IsMyStoredName(key) then return end
-        if GK.IsIgnored(key) then
+        if GK.Shunned(key) then
             stats.ignored = stats.ignored + 1
             return
         end
@@ -352,6 +363,117 @@ local function Forget(key)
     if GK.Changed then GK.Changed() end
 end
 
+-- ---------------------------------------------------------------------------
+-- The level check (Grudgekeeper 1.16.0's, for Wanted PvP). The score each player sends (B) carries their level, and the
+-- low-level guard reads it (Guild.lua, Pub.TooLow): a level 70 who said 12 could post on level 20s. A level no honest
+-- client says - lower than they said before, higher than anyone levels in the time since we heard them, or more than
+-- one level from what our own client shows on them - hides the sender, as an ignore does, until the player shows them
+-- again (Settings, Public channel, Hidden players). Roomy on purpose, as Grudgekeeper's: about one level per 3 minutes
+-- under 20 and one per 10 minutes over, and two at once; too tight a rate would hide honest players.
+-- ---------------------------------------------------------------------------
+local LEVEL = { LOW = 20, LOW_RATE = 3 * 60, HIGH_RATE = 10 * 60, BURST = 2, MAX = 300, MAX_FLAGS = 200,
+    LOOK = { "target", "mouseover", "focus" } }
+
+--- The highest level a player said to be at level l can have after secs seconds.
+function LEVEL.Reachable(l, secs)
+    l = l + LEVEL.BURST
+    while l < 100 do
+        local cost = l < LEVEL.LOW and LEVEL.LOW_RATE or LEVEL.HIGH_RATE
+        if secs < cost then break end
+        secs, l = secs - cost, l + 1
+    end
+    return math.min(l, 100)
+end
+
+--- The level our own client shows on this player now, or nil: not in sight, hidden ("??") or kept secret.
+function LEVEL.Seen(who)
+    local function On(unit)
+        if not (UnitExists and UnitExists(unit)) or LIB.UnitKey(unit) ~= who then return nil end
+        local l = UnitLevel(unit)
+        if Secret(l) then return nil end
+        l = GK.ValidLevel(l)
+        return (l and l > 0) and l or nil
+    end
+    for _, unit in ipairs(LEVEL.LOOK) do
+        local l = On(unit)
+        if l then return l end
+    end
+    if IsInGroup and IsInGroup() then
+        local raid = IsInRaid and IsInRaid()
+        for i = 1, raid and 40 or 4 do
+            local l = On((raid and "raid" or "party") .. i)
+            if l then return l end
+        end
+    end
+    return nil
+end
+
+--- The oldest entry of a table of { at = time } goes, when it holds max.
+function LEVEL.Room(list, max)
+    local n, oldest, oldKey = 0, nil, nil
+    for k, r in pairs(list) do
+        n = n + 1
+        local at = type(r) == "table" and tonumber(r.at) or 0
+        if not oldest or at < oldest then oldest, oldKey = at, k end
+    end
+    if n >= max and oldKey then list[oldKey] = nil end
+end
+
+--- Hide a player for a level no honest client says: why "down", "fast" or "seen".
+function GK.FlagLevel(who, said, why)
+    if type(who) ~= "string" or not GK.db then return end
+    GK.db.levelFlags = type(GK.db.levelFlags) == "table" and GK.db.levelFlags or {}
+    if GK.db.levelFlags[who] == nil then LEVEL.Room(GK.db.levelFlags, LEVEL.MAX_FLAGS) end
+    GK.db.levelFlags[who] = { at = time(), l = said, why = why }
+    Forget(who)
+    if GK.Changed then GK.Changed() end
+end
+
+--- Show a player the level check hid, and measure them afresh.
+function GK.UnflagLevel(who)
+    if not (GK.db and type(GK.db.levelFlags) == "table") then return end
+    GK.db.levelFlags[who] = nil
+    if type(GK.db.publicLevels) == "table" then GK.db.publicLevels[who] = nil end
+    if GK.Changed then GK.Changed() end
+end
+
+--- Does the level a player says of themselves hold? false: a lie, and they are hidden (GK.FlagLevel). nil: no level.
+function GK.LevelHolds(who, said, now)
+    said = GK.ValidLevel(said)
+    if type(who) ~= "string" or not GK.db or not said or said < 1 then return nil end
+    now = now or time()
+    GK.db.publicLevels = type(GK.db.publicLevels) == "table" and GK.db.publicLevels or {}
+    local list = GK.db.publicLevels
+    local r = type(list[who]) == "table" and list[who] or {}
+    local l, t, top = GK.ValidLevel(r.l), tonumber(r.t), GK.ValidLevel(r.top)
+    if not (l and l > 0 and t and top and top >= l) then l, t, top = nil, nil, nil end
+    local why
+    if l and said < top then why = "down"
+    elseif l and now >= t and said > LEVEL.Reachable(l, now - t) then why = "fast" end
+    local seen = not why and LEVEL.Seen(who)
+    if seen and (said > seen + 1 or said < seen - 1) then why = "seen" end
+    if why then
+        GK.FlagLevel(who, said, why)
+        return false
+    end
+    -- measured from the new level only when it bounds them at least as tightly as the old one: one said at the top of
+    -- what the old one allows would hand a liar BURST more levels with every message
+    if not l or now < t or said + LEVEL.BURST <= LEVEL.Reachable(l, now - t) then l, t = said, now end
+    if list[who] == nil then LEVEL.Room(list, LEVEL.MAX) end
+    list[who] = { l = l, t = t, top = math.max(top or said, said), at = now }
+    return true
+end
+
+--- The players the level check hid: { { key, l, why, at } }, the latest first.
+function GK.LevelFlags()
+    local out = {}
+    for key, r in pairs(GK.db and type(GK.db.levelFlags) == "table" and GK.db.levelFlags or {}) do
+        if type(r) == "table" then out[#out + 1] = { key = key, l = r.l, why = r.why, at = tonumber(r.at) or 0 } end
+    end
+    table.sort(out, function(a, b) return a.at > b.at end)
+    return out
+end
+
 function GK.Ignore(key, on)
     if type(key) ~= "string" or key == "" or not GK.db then return false end
     GK.db.publicIgnore = GK.db.publicIgnore or {}
@@ -390,7 +512,13 @@ end
 local function OnSlash(msg)
     local cmd, rest = strtrim(msg or ""):match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
-    if cmd == "channel" then
+    if cmd == "rules" then                              -- Wanted PvP 2.4.0 (Rules.lua)
+        if GK.OpenRules then GK.OpenRules() end
+        return true
+    elseif cmd == "hidden" then
+        if GK.OpenHiddenPlayers then GK.OpenHiddenPlayers() end
+        return true
+    elseif cmd == "channel" then
         if rest == "" then
             Status()
             return true
@@ -446,6 +574,8 @@ function GK.PublicHelp()
     print("  /wpvp ignore <name>  - drop a player's messages and what they shared (or your target)")
     print("  /wpvp unignore <name>, /wpvp ignored")
     print("  /wpvp hide <name>  - hide every kill order on a player, for you alone (or your target); /wpvp unhide <name>")
+    print("  /wpvp hidden  - everyone you don't see, each to show again")
+    print("  /wpvp rules  - the rules of kill orders and bounties")
 end
 
 -- ---------------------------------------------------------------------------

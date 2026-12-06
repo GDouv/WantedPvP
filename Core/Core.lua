@@ -1092,11 +1092,25 @@ function GK.Zone()
     return zoneNow or nil
 end
 
---- The open world: not a dungeon, raid or battleground, where the client hides who is who.
+-- Battlegrounds and arenas by map, for those the client does not call an instance (Grudgekeeper 1.16.0). Mak'gora Arena
+-- is fought in Hyjal Crater, map 2995, whose map row says open world (InstanceType 0), so by IsInInstance alone its
+-- deaths would count as world kills. From build 71139: every map in `battlemasterlistxmap` (Alterac Valley 30, Warsong
+-- Gulch 489, Arathi Basin 529, Battle for Blackrock 2777, Mak'gora 2995, Darkspear Islands 2997), Battle for Gilneas
+-- 3005, Warsong Gulch (Winter) 2996, and vanilla's unfinished Azshara Crater battleground 37 with its barracks 449, 450.
+local PVP_MAPS = { [30] = true, [37] = true, [449] = true, [450] = true, [489] = true, [529] = true,
+    [2777] = true, [2995] = true, [2996] = true, [2997] = true, [3005] = true }
+
+--- The map we are on: GetInstanceInfo's eighth value (instanceID), a map's id in the open world as inside.
+local function MapID()
+    if not GetInstanceInfo then return nil end
+    return (select(8, GetInstanceInfo()))
+end
+
+--- The open world: not a dungeon, raid, battleground or arena (PVP_MAPS), where the client hides who is who.
 function GK.InWorld()
     if worldNow == nil then
         local inside = IsInInstance()
-        worldNow = not inside
+        worldNow = not inside and not PVP_MAPS[MapID() or 0]
     end
     return worldNow
 end
@@ -1109,7 +1123,8 @@ end
 --- cached: Announce.lua and Letters.lua ask on the very event that changes it, whichever handler runs first.
 function GK.InBattleground()
     local inside, kind = IsInInstance()
-    return (inside and (kind == "pvp" or kind == "arena")) and true or false
+    if inside and (kind == "pvp" or kind == "arena") then return true end
+    return PVP_MAPS[MapID() or 0] == true                -- an arena the client calls open world (PVP_MAPS)
 end
 
 -- Spree tiers: the kill that makes a spree one of these numbers is a milestone. Grudgebound comes again at
@@ -1782,7 +1797,7 @@ local function Help()
     print("  /wpvp post  - write a kill order on your target (no enemy targeted: it asks who)")
     print("  /wpvp letters  - read your letters")
     print("  /wpvp test  - four sample letters, to see what they look like")
-    print("  /wpvp news  - the patch notes of this version")
+    print("  /wpvp news  - the patch notes of this version (or of one before it: /wpvp news 2.2.0)")
     print("  /wpvp arrange  - put the letter icon, the splash and the toasts where you want them")
     print("  /wpvp spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
     print("  /wpvp rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
@@ -1809,6 +1824,17 @@ SlashCmdList.WANTEDPVP = function(msg)
         GK.OpenLetters()
     elseif cmd == "test" then
         GK.SampleLetters()
+    elseif cmd:match("^news %d") then
+        -- one version's notes (Grudgekeeper 1.16.0's /grudge news 1.15.0)
+        local version = cmd:match("^news (%S+)")
+        if GK.PATCH_NOTES and GK.PATCH_NOTES[version] then
+            GK.OpenPatchNotes(version)
+        else
+            local have = {}
+            for v in pairs(GK.PATCH_NOTES or {}) do have[#have + 1] = v end
+            table.sort(have)
+            print(("%s: no patch notes for %s. There are: %s."):format(TAG, version, table.concat(have, ", ")))
+        end
     elseif cmd == "news" or cmd == "patch notes" or cmd == "patchnotes" then
         GK.OpenPatchNotes()
     elseif cmd == "arrange" or cmd == "notice" then

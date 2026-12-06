@@ -180,6 +180,8 @@ local function Tick(x, w, check) return { kind = "tick", x = x, w = w, check = c
 -- Wanted PvP: a ▶ that plays what the row sounds like (play()), and a slider (Volume)
 local function Play(x, play, tip) return { kind = "play", x = x, w = 22, play = play, tip = tip } end
 local function Slide(x, w, get, set) return { kind = "slider", x = x, w = w, get = get, set = set } end
+-- Wanted PvP: one of the game's buttons on a row, that opens a window (Rules.lua: the rules, the hidden players)
+local function Push(x, w, text, click, tip) return { kind = "button", x = x, w = w, text = text, click = click, tip = tip } end
 
 --- The moment a sound box is for, by its setting ("spreeSound", "rankSoundGuild"): Announce.lua's PREVIEW keys.
 local function MomentOf(sound) return (sound:gsub("SoundGuild$", ""):gsub("Sound$", "")) end
@@ -495,9 +497,22 @@ function GK.SettingsChapters()
                 return "Joining...", true
             end),
             Fact("Heard lately", function() return ("%d players, last 10 min"):format(GK.PublicOnline()) end),
-            Fact("Players you ignore", function() return tostring(GK.IgnoredCount()) end),
             Ruled(),
-            Note("/wpvp ignore <name> drops a player and what they shared, /wpvp unignore <name> takes them back."),
+            -- Wanted PvP 2.4.0: everyone you don't see, each to show again, and the rules (Rules.lua; Grudgekeeper 1.16.0
+            -- has both on its public board's page)
+            { kind = "line", label = "Hidden players", height = 56,
+              help = function()
+                  local n = GK.HiddenList and #GK.HiddenList() or 0
+                  return n == 0 and "Nobody hidden. You hide a player by right-clicking them, or with a command."
+                      or ("%d hidden: ignored, their kill orders hidden, or hidden by the level check."):format(n)
+              end,
+              parts = { Push(400, 150, "Manage", function() if GK.OpenHiddenPlayers then GK.OpenHiddenPlayers() end end,
+                  "Everyone you don't see, each with a button to show them again.") } },
+            { kind = "line", label = "Rules", height = 56,
+              help = "Who you can post on, the limits, how paying works.",
+              parts = { Push(400, 150, "Read the rules", function() if GK.OpenRules then GK.OpenRules() end end,
+                  "The rules every Wanted PvP player's addon checks.") } },
+            Ruled(),
             Note("/wpvp channel <name> starts a community of your own: everyone in it types the same name."),
           } },
         { group = "GENERAL", name = "Sharing", title = "Sharing", intro = "What others get to see.",
@@ -720,6 +735,20 @@ local function PlayBox(parent, part)
     return b
 end
 
+--- Wanted PvP: a button of the game's own that opens a window (Push).
+local function PushBox(parent, part)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(part.w, 22)
+    b:SetText(part.text)
+    b:SetScript("OnClick", function() if part.click then part.click() end end)
+    if part.tip then
+        b:SetScript("OnEnter", function(self) Tip(self, part.text, part.tip) end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    function b:Refresh() end
+    return b
+end
+
 --- Wanted PvP: a slider from 0 to 100, in steps of 5, its value in words beside it (part.get, part.set: 0 to 100).
 local function SlideBox(parent, part)
     local f = CreateFrame("Frame", nil, parent)
@@ -873,6 +902,7 @@ local function LineRow(parent, y, r, striped)
         if part.kind == "drop" then c = DropBox(f, part)
         elseif part.kind == "play" then c = PlayBox(f, part)          -- Wanted PvP: a row's sound, heard
         elseif part.kind == "slider" then c = SlideBox(f, part)       -- Wanted PvP: the addon's volume
+        elseif part.kind == "button" then c = PushBox(f, part)        -- Wanted PvP: rules, hidden players
         else c = TickBox(f, part.check, part.w, 33) end
         c:SetPoint("LEFT", f, "TOPLEFT", part.x, -middle)
         f.parts[i] = c

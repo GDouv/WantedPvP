@@ -618,12 +618,14 @@ end
 function GK.FulfilledLately(max, within)
     local list, now = {}, time()
     for _, o in pairs(GK.Store().orders) do
-        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or 0) < (within or LATELY) then
+        -- by when the kill was made (GK.KilledAt, Grudgekeeper 1.16.0): one from last week heard today is not news
+        if (o.state == "d" or o.state == "p") and o.doneBy and now - (GK.KilledAt(o) or 0) < (within or LATELY) then
             list[#list + 1] = o
         end
     end
     table.sort(list, function(a, b)
-        if (a.doneAt or 0) ~= (b.doneAt or 0) then return (a.doneAt or 0) > (b.doneAt or 0) end
+        local at, bt = GK.KilledAt(a) or 0, GK.KilledAt(b) or 0
+        if at ~= bt then return at > bt end
         return a.key < b.key
     end)
     for i = #list, (max or #list) + 1, -1 do list[i] = nil end
@@ -766,7 +768,7 @@ function Pub.AddHit(o, killer, at, helpers)
     o.hits[killer] = (o.hits[killer] or 0) + 1
     o.hitAt[killer] = at
     local done = got + 1 >= need
-    if done then o.state, o.doneBy, o.doneAt, o.helpers = "d", killer, at, nil end
+    if done then o.state, o.doneBy, o.doneAt, o.helpers, o.killedAt = "d", killer, at, nil, at end
     return true, done
 end
 
@@ -976,17 +978,18 @@ function GK.DueTo(o, hunter)
 end
 
 --- What I owe for orders others got: my reward on orders I posted and my share on orders I backed, a
---- part to each hunter but me. { { o = order, share = copper, to = hunter } }, the oldest first.
-function GK.Owed()
+--- part to each hunter but me. { { o = order, share = copper, to = hunter } }, the oldest first. A part I said I
+--- won't pay is left out (GK.RefusePay), unless withRefused: money given to that hunter still settles it (Mail.lua).
+function GK.Owed(withRefused)
     local me, list = LIB.Me(), {}
     for _, o in pairs(GK.Store().orders) do
         if o.doneBy and (o.state == "d" or o.state == "p") then
             local function Owe(amount)
                 if amount <= 0 then return end
                 for _, h in ipairs(GK.Hunters(o)) do
-                    if h ~= me and not GK.IsPaid(o, me, h) then
+                    if h ~= me and not GK.IsPaid(o, me, h) and (withRefused or not GK.Refused(o, me, h)) then
                         local part = GK.Part(o, amount, h)
-                        if part > 0 then list[#list + 1] = { o = o, share = part, to = h } end
+                        if part > 0 then list[#list + 1] = { o = o, share = part, to = h, refused = GK.Refused(o, me, h) } end
                     end
                 end
             end
@@ -1039,7 +1042,9 @@ function GK.Unpaid(payer, now)
             if given > 0 then
                 for _, h in ipairs(GK.Hunters(o)) do
                     local part = h ~= payer and GK.Part(o, given, h) or 0
-                    if part > 0 and not GK.IsPaid(o, payer, h) and GK.GotWord(o, payer, h) ~= "r" then
+                    -- a refusal is an answer (Wanted PvP, Grudgekeeper 1.16.0): counted on the record, never locked
+                    if part > 0 and not GK.IsPaid(o, payer, h) and GK.GotWord(o, payer, h) ~= "r"
+                        and not GK.Refused(o, payer, h) then
                         list[#list + 1] = { o = o, share = part, to = h }
                     end
                 end
@@ -1057,6 +1062,143 @@ function GK.SayGot(o, payer, s)
     Send(Msg("I", PROTO, o.by, o.id, payer, s))
     if s == "n" then NoteDispute(o, payer, me) else EndDispute(o, payer, me) end
     GK.Changed()
+end
+
+--- Say, as a hunter of o, what came from everyone who owes me on it and hasn't been said received: "r" or "n" (the
+--- order card's "I was paid" and "I wasn't paid"; Grudgekeeper 1.16.0's "I was not paid"). How many were said.
+function GK.SayAllGot(o, s)
+    local me, n = LIB.Me(), 0
+    for _, e in ipairs(GK.OwedToMe()) do
+        if e.o == o and GK.GotWord(o, e.from, me) ~= s then
+            GK.SayGot(o, e.from, s)
+            n = n + 1
+        end
+    end
+    return n
+end
+
+--- Whether a payer's part to a hunter counts as paid on their record: the hunter said it came, or the payer said they
+--- paid and the hunter didn't say it never came - one word against the other, as Grudgekeeper 1.16.0 counts it.
+function GK.PartPaid(o, payer, hunter)
+    local word = GK.GotWord(o, payer, hunter)
+    return word == "r" or (word ~= "n" and GK.IsPaid(o, payer, hunter))
+end
+
+-- ---------------------------------------------------------------------------
+-- Wanted PvP: "I won't pay" (Grudgekeeper 1.16.0's refusal, for our kill orders). A payer who doesn't believe a kill
+-- says so, for each hunter they haven't paid (X;1;poster;id;hunter;1), and takes it back with 0 or by paying. A refused
+-- part is answered: it locks nobody after three days (GK.Unpaid) and leaves our debts (GK.Owed). But every client
+-- counts refusals, on the payer and on the hunter: a payer who refused at least GK.REFUSE_MIN of the bounties they owed
+-- this past week, and more than half of them, posts and backs no kill order for now (GK.RefuseLocked). A share and a
+-- floor: three refused of thirty, against hunters who lied, is no dodger; three of four is.
+-- ---------------------------------------------------------------------------
+GK.REFUSE_MIN, GK.REFUSE_FOR = 3, 7 * GK.DAY
+
+--- Whether a payer refused to pay a hunter on o.
+function GK.Refused(o, payer, hunter)
+    return o.refused ~= nil and o.refused[payer] ~= nil and o.refused[payer][hunter] ~= nil
+end
+
+--- Keep (on) or drop a refusal. True when it changed.
+function Pub.SetRefused(o, payer, hunter, on)
+    if on then
+        o.refused = o.refused or {}
+        o.refused[payer] = o.refused[payer] or {}
+        if o.refused[payer][hunter] then return false end
+        o.refused[payer][hunter] = time()
+        return true
+    end
+    if not GK.Refused(o, payer, hunter) then return false end
+    o.refused[payer][hunter] = nil
+    if not next(o.refused[payer]) then o.refused[payer] = nil end
+    if not next(o.refused) then o.refused = nil end
+    return true
+end
+
+--- Whether we refused to pay any part of o (that we haven't paid since).
+function GK.IRefused(o)
+    local me = LIB.Me()
+    if not (me and o.refused and o.refused[me]) then return false end
+    for h in pairs(o.refused[me]) do
+        if not GK.IsPaid(o, me, h) then return true end
+    end
+    return false
+end
+
+--- We won't pay o's hunters (on), each we haven't paid; or we take it back (on false). True when anything changed.
+function GK.RefusePay(o, on)
+    local me = LIB.Me()
+    if not (me and o and o.doneBy and (o.state == "d" or o.state == "p")) then return false end
+    local given = Given(o, me)
+    if given <= 0 then return false end
+    local changed = false
+    for _, h in ipairs(GK.Hunters(o)) do
+        if h ~= me and GK.Part(o, given, h) > 0 and not (on and GK.IsPaid(o, me, h))
+            and Pub.SetRefused(o, me, h, on and true or false) then
+            Send(Msg("X", PROTO, o.by, o.id, h, on and 1 or 0))
+            changed = true
+        end
+    end
+    if changed then GK.Changed() end
+    return changed
+end
+
+--- Whether an order counts on this past week's records: fulfilled, and got within GK.REFUSE_FOR (by the kill's own
+--- time, the poster's word, so that clients that heard it at different times count alike).
+function Pub.ThisWeek(o, now)
+    return o.doneBy ~= nil and (o.state == "d" or o.state == "p") and (now - (GK.KilledAt(o) or now)) < GK.REFUSE_FOR
+end
+
+--- A payer's bounties this past week - fulfilled orders they put gold on that someone else got - and how many of
+--- them they refused to pay. Returns owed, refused.
+function GK.RefuseRecord(who, now)
+    now = now or time()
+    local owed, refused = 0, 0
+    for _, o in pairs(GK.Store().orders) do
+        if Pub.ThisWeek(o, now) and Given(o, who) > 0 then
+            local others, said = false, false
+            for _, h in ipairs(GK.Hunters(o)) do
+                if h ~= who then
+                    others = true
+                    if GK.Refused(o, who, h) and not GK.IsPaid(o, who, h) then said = true end
+                end
+            end
+            if others then
+                owed = owed + 1
+                if said then refused = refused + 1 end
+            end
+        end
+    end
+    return owed, refused
+end
+
+--- Over the refusal lock: refused at least GK.REFUSE_MIN of what they owed this past week, and more than half.
+--- Returns locked, refused, owed.
+function GK.RefuseLocked(who, now)
+    local owed, refused = GK.RefuseRecord(who, now)
+    return refused >= GK.REFUSE_MIN and refused * 2 > owed, refused, owed
+end
+
+--- A hunter's kill orders this past week, and how many of them someone who had gold on it refused to pay them.
+--- Returns got, refused.
+function GK.HunterRecord(who, now)
+    now = now or time()
+    local got, refused = 0, 0
+    for _, o in pairs(GK.Store().orders) do
+        if Pub.ThisWeek(o, now) then
+            local theirs = false
+            for _, h in ipairs(GK.Hunters(o)) do if h == who then theirs = true end end
+            if theirs then
+                got = got + 1
+                local said = false
+                for payer, byHunter in pairs(o.refused or {}) do
+                    if byHunter[who] and not GK.IsPaid(o, payer, who) then said = true end
+                end
+                if said then refused = refused + 1 end
+            end
+        end
+    end
+    return got, refused
 end
 
 local function SameName(a, b)
@@ -1110,6 +1252,8 @@ function GK.PayShare(o, to)
         if h ~= me and not GK.IsPaid(o, me, h) then
             MarkPaidTo(o, me, h)
             Send(Msg("Y", PROTO, o.by, o.id, h))
+            -- paid after all: the refusal is taken back, for everyone (Y does it on theirs, X on older ones of ours)
+            if Pub.SetRefused(o, me, h, false) then Send(Msg("X", PROTO, o.by, o.id, h, 0)) end
         end
     end
     if AllPaid(o, me) then
@@ -1137,12 +1281,30 @@ function GK.Contribute(o, copper)
     if not me or o.state ~= "o" or o.by == me then return end
     copper = math.max(0, math.min(math.floor(tonumber(copper) or 0), MAX_REWARD))
     o.pot = o.pot or {}
+    -- the refusal lock: no new gold and no more of it; taking it out is always allowed (every client drops it, OnPot)
+    if copper > (o.pot[me] or 0) and GK.RefuseLocked(me) then
+        local _, refused, owed = GK.RefuseLocked(me)
+        return nil, ("You refused to pay %d of %d bounties this past week: no new gold for now."):format(refused, owed)
+    end
     if copper == 0 and o.pot[me] then TookOut(o, me) end
     o.pot[me] = copper > 0 and copper or nil
     Send(Msg("T", PROTO, o.by, o.id, copper))
     AddFeed({ t = time(), who = me, kind = "T", n = o.n, c = o.c, l = o.l, p = copper })
     GK.Changed()
+    return true
 end
+
+--- When a fulfilled order's target was got, as F, C or O says it (killedAt; Grudgekeeper 1.16.0): never before the
+--- order was posted, nor after we heard it was got. Only for what the Done views say: doneAt stays when we heard, since
+--- the debt lock counts from it and someone's word on the time must not start a lock early. In Pub: Lua's 200 locals.
+function Pub.ReadKilled(v, o)
+    local t = Int(v, 1, 2 ^ 31)
+    if not t or not (o.state == "d" or o.state == "p") or not o.doneBy then return nil end
+    return math.min(math.max(t, o.t or 0), o.doneAt or time())
+end
+
+--- When an order's target was got, for the Done views: the kill's own time where anyone told us, else when we heard.
+function GK.KilledAt(o) return o.killedAt or o.doneAt end
 
 local function OrderText(o)
     local rf, sx = LookOf(o.n)
@@ -1150,7 +1312,8 @@ local function OrderText(o)
     local need = GK.KillsFor(o)
     return Msg("C", PROTO, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state, o.doneBy, o.note, o.auto,
         rf, sx, need > 1 and need or nil, need > 1 and Pub.HitsText(o) or nil, need > 1 and o.proof or nil,
-        need > 1 and Pub.GroupsText(o) or nil)      -- 21: who got each kill together (GK.KillShares)
+        need > 1 and Pub.GroupsText(o) or nil,      -- 21: who got each kill together (GK.KillShares)
+        o.killedAt)                                 -- 22: when the target was got (Grudgekeeper's 18; ours is taken)
 end
 
 local function SendOrder(o) Send(OrderText(o)) end
@@ -1251,6 +1414,11 @@ end
 -- In one table: the file is at Lua's 200 locals of its own.
 Pub.REST_FOR, Pub.LOW_LEVEL, Pub.POST_PER_DAY, Pub.AUTO_PER_DAY = GK.DAY, 10, 3, 3
 GK.ORDER_REST_FOR, GK.ORDER_LOW_LEVEL, GK.ORDER_PER_DAY = Pub.REST_FOR, Pub.LOW_LEVEL, Pub.POST_PER_DAY
+-- the numbers the Rules sheet tells (Rules.lua, GK.OpenRules), read from the rules themselves so it can't say what
+-- they no longer are (as Grudgekeeper 1.16.0's GK.PUBLIC_RULES)
+GK.RULES = { reward = MAX_REWARD, days = ORDER_DAYS, autoDays = AUTO_DAYS, open = MAX_OPEN_PER_POSTER,
+    perDay = Pub.POST_PER_DAY, autoPerDay = Pub.AUTO_PER_DAY, levels = Pub.LOW_LEVEL, rest = Pub.REST_FOR,
+    owedLock = OWED_LOCK }
 
 --- Was a kill order on this player fulfilled within the last Pub.REST_FOR before `at`? The time it ends, or nil.
 function Pub.Resting(s, key, guid, at)
@@ -1296,6 +1464,12 @@ function GK.OrderBlocked(by, level, t, auto, at)
         return ("%s is more than %d levels below you. Kill orders are for players your level or above."):format(
             GK.Show(t.key), Pub.LOW_LEVEL)
     end
+    -- refused too much of what they owed this past week (Wanted PvP, Grudgekeeper 1.16.0's refusal lock)
+    local locked, refused, owed = GK.RefuseLocked(by, at)
+    if locked then
+        return ("%s refused to pay %d of %d bounties this past week: no new kill orders for now."):format(
+            LIB.IsMyStoredName(by) and "You" or GK.Show(by), refused, owed)
+    end
     local hand, autos = Pub.PostedToday(s, by, at)
     if auto and autos >= Pub.AUTO_PER_DAY then return "Your deaths have posted enough kill orders today." end
     if not auto and hand >= Pub.POST_PER_DAY then
@@ -1308,26 +1482,30 @@ end
 --- two to four weeks). On each fulfilled order they gave gold to, they owe each hunter but themselves a part
 --- (GK.Part); it counts as paid when every part is, and as unpaid once GK.PAY_GRACE has gone by without it - the time
 --- it takes to mail it. Returns paid, owed (paid ones included), and every such order, the newest first:
---- { o, amount, status = "paid" | "unpaid" | "due" (within the grace) | "theirs" (they got the target alone) }.
+--- { o, amount, status = "paid" | "refused" (they said they won't pay) | "unpaid" | "due" (within the grace) |
+--- "theirs" (they got the target alone) }, then how many they refused. A part the hunter says never came counts
+--- unpaid, whatever the payer said (GK.PartPaid, Grudgekeeper 1.16.0).
 GK.PAY_GRACE = 3 * GK.DAY
 function GK.PayRecord(who)
-    local paid, owed, list, now = 0, 0, {}, time()
+    local paid, owed, list, now, refused = 0, 0, {}, time(), 0
     for _, o in pairs(GK.Store().orders) do
         local amount = o.doneBy and (o.state == "d" or o.state == "p") and Given(o, who) or 0
         if amount > 0 then
             local others = false
             for _, h in ipairs(GK.Hunters(o)) do if h ~= who then others = true end end
-            local status
+            local status, allPaid, said = nil, true, false
+            for _, h in ipairs(GK.Hunters(o)) do
+                if h ~= who and not GK.PartPaid(o, who, h) then
+                    allPaid = false
+                    if GK.Refused(o, who, h) then said = true end
+                end
+            end
             if not others then
                 status = "theirs"
-            elseif AllPaid(o, who) or (function()
-                -- or every hunter says it came (I, Grudgekeeper 1.15.0's word of what a hunter received)
-                for _, h in ipairs(GK.Hunters(o)) do
-                    if h ~= who and not GK.IsPaid(o, who, h) and GK.GotWord(o, who, h) ~= "r" then return false end
-                end
-                return true
-            end)() then
+            elseif allPaid then
                 status, paid, owed = "paid", paid + 1, owed + 1
+            elseif said then
+                status, owed, refused = "refused", owed + 1, refused + 1
             elseif now - (o.doneAt or now) > GK.PAY_GRACE then
                 status, owed = "unpaid", owed + 1
             else
@@ -1340,13 +1518,14 @@ function GK.PayRecord(who)
         if (a.o.doneAt or 0) ~= (b.o.doneAt or 0) then return (a.o.doneAt or 0) > (b.o.doneAt or 0) end
         return a.o.key < b.o.key
     end)
-    return paid, owed, list
+    return paid, owed, list, refused
 end
 
 --- Wanted PvP: where a fulfilled order's bounty stands, all its payers together: "paid", "part" (some of its parts),
 --- "due" (none yet, within GK.PAY_GRACE of the kill), "unpaid", "none" (no gold on it, or only the hunter's own), or
 --- nil while it is open. Then the parts paid and due, and each payer's own state { who, state = "paid"|"part"|"due"|
---- "unpaid", paid, due }. A part counts as paid when the payer marked it or the hunter said it came (I).
+--- "unpaid"|"refused", paid, due }. A part counts as paid as GK.PartPaid says. "refused": a payer said they won't pay
+--- (GK.RefusePay) and nobody paid anything.
 function GK.PaidState(o)
     if not (o and o.doneBy and (o.state == "d" or o.state == "p")) then return nil end
     local payers = {}
@@ -1354,26 +1533,31 @@ function GK.PaidState(o)
     for who, copper in pairs(o.pot or {}) do if (copper or 0) > 0 and who ~= o.by then payers[#payers + 1] = who end end
     table.sort(payers)
     local late = time() - (o.doneAt or time()) > GK.PAY_GRACE
-    local allPaid, allDue, each = 0, 0, {}
+    local allPaid, allDue, each, anyRefused = 0, 0, {}, false
     for _, who in ipairs(payers) do
-        local given, paid, due = Given(o, who), 0, 0
+        local given, paid, due, said = Given(o, who), 0, 0, false
         for _, h in ipairs(GK.Hunters(o)) do
             if h ~= who and GK.Part(o, given, h) > 0 then
                 due = due + 1
-                if GK.IsPaid(o, who, h) or GK.GotWord(o, who, h) == "r" then paid = paid + 1 end
+                if GK.PartPaid(o, who, h) then paid = paid + 1
+                elseif GK.Refused(o, who, h) then said = true end
             end
         end
         if due > 0 then
-            local state = (paid >= due and "paid") or (paid > 0 and "part") or (late and "unpaid") or "due"
+            local state = (paid >= due and "paid") or (paid > 0 and "part") or (said and "refused") or (late and "unpaid")
+                or "due"
             each[#each + 1] = { who = who, state = state, paid = paid, due = due }
             allPaid, allDue = allPaid + paid, allDue + due
+            anyRefused = anyRefused or said
         end
     end
     if allDue == 0 then return "none", 0, 0, each end
-    local state = (allPaid >= allDue and "paid") or (allPaid > 0 and "part") or (late and "unpaid") or "due"
+    local state = (allPaid >= allDue and "paid") or (allPaid > 0 and "part") or (anyRefused and "refused")
+        or (late and "unpaid") or "due"
     return state, allPaid, allDue, each
 end
-GK.PAID_WORDS = { paid = "paid", part = "partly paid", due = "to be paid", unpaid = "not paid", none = "no bounty to pay" }
+GK.PAID_WORDS = { paid = "paid", part = "partly paid", due = "to be paid", unpaid = "not paid", none = "no bounty to pay",
+    refused = "payment refused" }
 
 --- Kept for callers of 2.0.0: the poster's record, as GK.PayRecord counts it.
 function GK.PaidRecord(by)
@@ -1435,6 +1619,7 @@ function GK.PostOrder(t, reward, note, auto, kills)
                 o.guid, o.c, o.r, o.l = t.guid or o.guid, t.c or o.c, t.r or o.r, t.l or o.l
                 Touched()
                 SendOrder(o)
+                if GK.JustAdded then GK.JustAdded(o.n) end      -- no warning about them for a moment (Sightings.lua)
                 GK.Changed()
                 return o
             end
@@ -1468,6 +1653,8 @@ function GK.PostOrder(t, reward, note, auto, kills)
     Touched()
     Trim(s)
     SendOrder(o)
+    -- no warning about them for a moment: posted standing over our corpse, they are right there (Sightings.lua)
+    if GK.JustAdded then GK.JustAdded(o.n) end
     -- the zone and the pin on the map, when we saw them a moment ago: after the order, so the guild has it to
     -- put the sighting on (Sightings.lua)
     if GK.SightOnPost then GK.SightOnPost(o) end
@@ -1762,6 +1949,7 @@ function GK.Fulfil(o, zone)
     if GK.KillsFor(o) > 1 then return Pub.FulfilKill(o, zone) end
     local me = LIB.Me()
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", me, time(), zone
+    o.killedAt = o.doneAt
     o.doneHid = not GK.SharesPlace() or nil
     Touched()
     -- For the profile: orders fulfilled, and the bounties they carried when the kill was made. Not your
@@ -1775,7 +1963,7 @@ function GK.Fulfil(o, zone)
     end
     -- Sent whatever "share" and the mode say: fulfilling an order is the one thing the order exists for. Where, only
     -- in Normal.
-    Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)))
+    Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt))
     if own then SendOrder(o) end
     AddFeed({ t = o.doneAt, who = me, kind = "F", n = o.n, c = o.c, l = o.l, p = o.reward, z = zone,
         own = own or nil, h = o.helpers })
@@ -2439,6 +2627,12 @@ local function ApplyBoard(who, f, base)
     if not board[who] and Count(board) >= MAX_BOARD and not (base == 0 and BoardRoom(board)) then return nil end
     -- This week's score came later: an older client sends none, and then has none this week.
     local wp, wk, wd, wid = Int(Field(8), 0, 1e7), Int(Field(9), 0, 1e6), Int(Field(10), 0, 1e6), Int(Field(11), 0, 2 ^ 31)
+    -- Wanted PvP: a whole record with more points than its kills and assists could make is not believed either, as the
+    -- parts are not (Possible; Grudgekeeper 1.16.0 hides such rows on its public board). Assists in B at 20-21, in R
+    -- at 22-23, past the time it was heard (ApplyAssists).
+    local at = base == 0 and 20 or 21
+    if not Possible({ p = p, k = k, a = Int(Field(at), 0, 1e6) or 0, w = wid, wp = wp or 0, wk = wk or 0,
+        wa = Int(Field(at + 1), 0, 1e6) or 0 }) then return nil end
     -- The same guildie sends this after every kill and death: fill their row in, don't make a new one.
     local r = board[who]
     if not r then
@@ -2605,7 +2799,7 @@ end
 --- far as two guildies say it (VouchFor).
 local function OnRelayedBoard(sender, f)
     local who = GuildieKey(GK.Clean(f[3], 64))
-    if not who or who == sender then return end
+    if not who or who == sender or (GK.Shunned and GK.Shunned(who)) then return end   -- not passed back in
     heard["r:" .. who] = GetTime()
     if LIB.IsMyStoredName(who) then
         local parts = ReadParts(f[24])
@@ -2804,6 +2998,9 @@ local function ApplyOrder(by, f, base, relayed)
     -- closed, and we never heard it close (its F: OnFulfil): when is not ours to say, so the time is when
     -- we came to hear of it - late, which keeps a row from saying "2 min ago" of a kill from yesterday
     if o.state ~= "o" and not o.doneAt then o.doneAt, o.late = now, true end
+    -- when it was got, if the poster heard (field 22; the poster's word stands, a relay only where we have none)
+    local killed = Pub.ReadKilled(Field(22), o)
+    if killed and (not relayed or not o.killedAt) then o.killedAt = killed end
     Touched()
     Trim(s)
     -- The poster still calls it open, and our kill fulfilled it: they were away when it happened, and
@@ -2814,7 +3011,7 @@ local function ApplyOrder(by, f, base, relayed)
         local last = resaid[o.key]
         if not last or GetTime() - last > Pub.RESAY_GAP then
             resaid[o.key] = GetTime()
-            Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)))
+            Send(Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt))
         end
     end
     -- Wanted PvP: the poster's tally on a multi-kill order lacks kills of ours: say them again, once a minute at most
@@ -2846,6 +3043,7 @@ local function OnOrder(sender, f) ApplyOrder(sender, f, 0, false) end
 local function OnRelayedOrder(sender, f)
     local poster = GuildieKey(GK.Clean(f[3], 64))
     if not poster or poster == sender or LIB.IsMyStoredName(poster) then return end
+    if GK.Shunned and GK.Shunned(poster) then return end      -- ignored or hidden: not passed back in by a relay
     ApplyOrder(poster, f, 1, true)
 end
 
@@ -2903,9 +3101,15 @@ end
 
 local function OnFulfil(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
-    if not o or o.state ~= "o" then return end      -- the first one we hear of wins
+    if not o then return end
+    if o.state ~= "o" then                           -- the first one we hear of wins
+        -- but the hunter's F said again (at our login) tells when, for an order we only heard was closed
+        if o.doneBy == sender and GK.KillsFor(o) == 1 then o.killedAt = Pub.ReadKilled(f[7], o) or o.killedAt end
+        return
+    end
     if GK.KillsFor(o) > 1 then return Pub.OnFulfilKill(sender, o, f) end
     o.state, o.doneBy, o.doneAt, o.doneZone = "d", sender, time(), GK.Clean(f[5], 40)
+    o.killedAt = Pub.ReadKilled(f[7], o)
     o.helpers = ReadHelpers(f[6], sender)
     Touched()
     AddFeed({ t = o.doneAt, who = sender, kind = "F", n = o.n, c = o.c, l = o.l, p = o.reward, z = o.doneZone,
@@ -2937,6 +3141,7 @@ local function OnPot(sender, f)
     o.pot = o.pot or {}
     if copper == 0 then TookOut(o, sender) end          -- also of a share we never heard of: a P may bring it yet
     if not o.pot[sender] and Count(o.pot) >= MAX_BACKERS then return end
+    if copper > (o.pot[sender] or 0) and GK.RefuseLocked(sender) then return end      -- the refusal lock
     heard["t:" .. o.key .. ":" .. sender] = GetTime()
     local was = o.pot[sender]
     o.pot[sender] = copper > 0 and copper or nil
@@ -2957,6 +3162,7 @@ local function OnRelayedPot(sender, f)
     local copper = Int(f[6], 1, MAX_REWARD)
     if not (o and backer and copper) or o.state ~= "o" then return end
     if backer == sender or backer == o.by or LIB.IsMyStoredName(backer) then return end
+    if GK.Shunned and GK.Shunned(backer) then return end
     heard["t:" .. o.key .. ":" .. backer] = GetTime()
     o.pot = o.pot or {}
     if o.tookOut and o.tookOut[backer] then return end
@@ -2977,6 +3183,7 @@ local function OnSharePaid(sender, f)
         local part = hunter and GK.Part(o, given, hunter) or 0
         if part <= 0 or GK.IsPaid(o, sender, hunter) then return end
         MarkPaidTo(o, sender, hunter)
+        Pub.SetRefused(o, sender, hunter, false)       -- paid after all: no refusal any more
         if sender ~= o.by and AllPaid(o, sender) then
             o.paid = o.paid or {}
             o.paid[sender] = true
@@ -3002,6 +3209,20 @@ local function OnGot(sender, f)
     if GK.Part(o, Given(o, payer), sender) <= 0 then return end
     if not SetGot(o, payer, sender, s) then return end
     if s == "n" then NoteDispute(o, payer, sender) else EndDispute(o, payer, sender) end
+end
+
+--- X: the sender won't pay a hunter on an order (1), or takes it back (0) - Wanted PvP's "I won't pay". Only from
+--- someone with gold on it, about a hunter whose part is theirs to pay, and not once paid.
+function Pub.OnRefuse(sender, f)
+    local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
+    local hunter = GuildieKey(GK.Clean(f[5], 64))
+    local on = Int(f[6], 0, 1)
+    if not (o and o.doneBy and hunter and on) or hunter == sender then return end
+    if not (o.state == "d" or o.state == "p") then return end
+    local given = Given(o, sender)
+    if given <= 0 or GK.Part(o, given, hunter) <= 0 then return end
+    if on == 1 and GK.IsPaid(o, sender, hunter) then return end
+    if Pub.SetRefused(o, sender, hunter, on == 1) then GK.Changed() end
 end
 
 local function OnSighting(sender, f)
@@ -3330,7 +3551,7 @@ local function SayOwn(atLogin)
                     for _, text in ipairs(Pub.OurHitTexts(o)) do Paced(function() return text end) end
                 end
             elseif o.doneBy == me and o.by ~= me and o.state == "d" then
-                Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o)) or nil end)
+                Paced(function() return o.state == "d" and Msg("F", PROTO, o.by, o.id, DonePlace(o), HelpersText(o), o.killedAt) or nil end)
             end
             local mine = o.pot and o.pot[me]
             if mine or (o.state == "o" and o.tookOut and o.tookOut[me] and OnlyPC()) then
@@ -3353,6 +3574,12 @@ local function SayOwn(atLogin)
             for payer, byHunter in pairs(o.got or {}) do
                 local w = byHunter[me]
                 if w then Paced(function() return Msg("I", PROTO, o.by, o.id, payer, w.s) end) end
+            end
+            -- Wanted PvP: the hunters we said we won't pay, said again the same way, so every client counts alike
+            for h in pairs(o.refused and o.refused[me] or {}) do
+                Paced(function()
+                    return GK.Refused(o, me, h) and not GK.IsPaid(o, me, h) and Msg("X", PROTO, o.by, o.id, h, 1) or nil
+                end)
             end
         end
     end
@@ -3402,8 +3629,12 @@ local function Answer(passOnly)
         Paced(function()
             if (heard[o.key] or 0) >= since or GK.Store().orders[o.key] ~= o then return nil end
             local rf, sx = LookOf(o.n)
+            -- Wanted PvP: and what a C says past field 17 - kills, tally, reason, groups, when got - or a relayed
+            -- multi-kill order arrived as a one-kill one
+            local need = GK.KillsFor(o)
             return Msg("O", PROTO, o.by, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state,
-                o.doneBy, o.note, o.auto, rf, sx)
+                o.doneBy, o.note, o.auto, rf, sx, need > 1 and need or nil, need > 1 and Pub.HitsText(o) or nil,
+                need > 1 and o.proof or nil, need > 1 and Pub.GroupsText(o) or nil, o.killedAt)
         end)
     end
     -- what others put in the open orders' pots, ours too: after the orders, so whoever asked has the order
@@ -3491,7 +3722,7 @@ end
 
 local HANDLERS = { B = OnBoard, Q = OnAsk, K = OnKill, H = OnAssist, D = OnDeath, C = OnOrder, F = OnFulfil,
     S = OnSighting, T = OnPot, Y = OnSharePaid, O = OnRelayedOrder, P = OnRelayedPot, R = OnRelayedBoard,
-    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot }
+    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot, X = Pub.OnRefuse }
 
 local function OnMessage(_, text, dist, sender)
     if dist ~= "CHANNEL" or type(text) ~= "string" or #text > 600 or not GK.char then return end
@@ -3502,6 +3733,8 @@ local function OnMessage(_, text, dist, sender)
     if Int(f[2], 1, 1000) ~= PROTO then return end
     local fn = HANDLERS[f[1]]
     if not fn then return end
+    -- Wanted PvP: a score whose level no honest client says hides its sender (Public.lua, GK.LevelHolds)
+    if f[1] == "B" and GK.LevelHolds and GK.LevelHolds(sender, f[6]) == false then return end
     fn(sender, f)
     GK.Changed()
 end

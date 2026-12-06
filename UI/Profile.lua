@@ -170,22 +170,26 @@ function GK.PotRows(o)
         local note = g.poster and "posted it" or nil
         -- Public: on an open order, how each giver pays bounties in general (Bounty.lua has the details)
         if not owed and GK.PayRecord then
-            local paid, all = GK.PayRecord(g.who)
+            local paid, all, _, refused = GK.PayRecord(g.who)
             if all > 0 then note = ("pays %d/%d"):format(paid, all) end
+            if (refused or 0) > 0 then note = note .. (", %d refused"):format(refused) end
         end
         if owed then
             -- each giver pays each hunter a part (GK.Part): paid, part of it, or none yet
-            local due, paid = 0, 0
+            local due, paid, refused = 0, 0, false
             for _, h in ipairs(GK.Hunters(o)) do
                 if h ~= g.who then
                     due = due + 1
-                    if GK.IsPaid(o, g.who, h) then paid = paid + 1 end
+                    if GK.PartPaid(o, g.who, h) then paid = paid + 1
+                    elseif GK.Refused(o, g.who, h) then refused = true end
                 end
             end
             if due == 0 then
                 note = g.poster and "posted it" or nil
             elseif paid >= due then
                 note = "paid"
+            elseif refused and paid == 0 then
+                note = "refused to pay"                     -- Wanted PvP: "I won't pay" (GK.RefusePay)
             else
                 note = paid > 0 and ("paid %d of %d"):format(paid, due) or "not paid yet"
             end
@@ -348,9 +352,9 @@ function GK.PosterCard(t, inLedger)
         end
         -- Public: between strangers a bounty is a promise; the poster's record is what there is to go on
         if (o.reward or 0) > 0 and GK.PaidRecord then
-            local paid, owed = GK.PaidRecord(o.by)
-            order[#order + 1] = { "Pays bounties", owed > 0 and ("%d of %d, lately"):format(paid, owed)
-                or "no record yet, on trust" }
+            local paid, owed, _, refused = GK.PayRecord(o.by)
+            order[#order + 1] = { "Pays bounties", owed > 0 and ("%d of %d, lately%s"):format(paid, owed,
+                (refused or 0) > 0 and (" - refused %d"):format(refused) or "") or "no record yet, on trust" }
         end
         rich.sections[1] = { head = "The order", kind = "facts", rows = order }
         -- Public: who put gold in, and how each of them pays (Bounty.lua), beside the window the card is on
@@ -577,6 +581,19 @@ function GK.RecordCard(key, unit)
     if (r.od or 0) > 0 then
         highlights[#highlights + 1] = { "Orders fulfilled", tostring(r.od),
             (r.ow or 0) > 0 and (GK.Coins(r.ow) .. " in bounties") or nil }
+    end
+    -- Wanted PvP: how they pay bounties, and bounties refused on their kills this past week (GK.RefusePay)
+    if GK.PayRecord then
+        local paid, owed, _, refused = GK.PayRecord(key)
+        if owed > 0 then
+            highlights[#highlights + 1] = { "Pays bounties", ("%d of %d"):format(paid, owed),
+                (refused or 0) > 0 and ("refused %d"):format(refused) or "lately" }
+        end
+        local got, disputed = GK.HunterRecord(key)
+        if disputed > 0 then
+            highlights[#highlights + 1] = { "Kills not believed", ("%d of %d"):format(disputed, got),
+                "a payer refused, this week" }
+        end
     end
     if #highlights > 0 then rich.sections[1] = { head = "Highlights", kind = "highlights", rows = highlights } end
     local news = Lately(key, me, 3)

@@ -48,7 +48,7 @@ function GK.GaveMoney(to, copper)
     copper = math.floor(tonumber(copper) or 0)
     if type(to) ~= "string" or to == "" or copper <= 0 then return end
     local debts = {}
-    for _, e in ipairs(GK.Owed()) do
+    for _, e in ipairs(GK.Owed(true)) do                  -- a bounty we said we won't pay, paid after all, too
         if Same(e.to, to) then debts[#debts + 1] = e end
     end
     if #debts == 0 then return end

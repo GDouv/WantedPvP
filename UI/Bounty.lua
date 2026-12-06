@@ -25,27 +25,30 @@ end
 
 --- "pays 4 of 5", or what stands for no record yet.
 local function PaysText(who)
-    local paid, owed = GK.PayRecord(who)
+    local paid, owed, _, refused = GK.PayRecord(who)
     if owed == 0 then return "no record yet", GK.FADED end
     local colour = paid == owed and GREEN or (paid * 2 >= owed and GK.FADED or GK.BLOOD)
-    return ("pays %d of %d"):format(paid, owed), colour
+    return ("pays %d of %d"):format(paid, owed) .. ((refused or 0) > 0 and (", refused %d"):format(refused) or ""),
+        colour
 end
 
 local STATUS = { paid = { "paid", GREEN }, unpaid = { "not paid", nil }, due = { "to pay", nil },
-    theirs = { "got it themselves", nil } }
+    theirs = { "got it themselves", nil }, refused = { "refused to pay", nil } }
 
 --- Where a payer stands on this order: paid, partly, not yet, nothing to pay, or the order is still open.
 local function OnThisOrder(o, who)
     if not (o.doneBy and (o.state == "d" or o.state == "p")) then return "order open", GK.FADED end
-    local due, paid = 0, 0
+    local due, paid, refused = 0, 0, false
     for _, h in ipairs(GK.Hunters(o)) do
         if h ~= who then
             due = due + 1
-            if GK.IsPaid(o, who, h) then paid = paid + 1 end
+            if GK.PartPaid(o, who, h) then paid = paid + 1
+            elseif GK.Refused(o, who, h) then refused = true end
         end
     end
     if due == 0 then return "got it themselves", GK.FADED end
     if paid >= due then return "paid", GREEN end
+    if refused and paid == 0 then return "refused to pay", GK.BLOOD end         -- "I won't pay" (GK.RefusePay)
     if paid > 0 then return ("paid %d of %d"):format(paid, due), GK.FADED end
     return "not paid yet", GK.BLOOD
 end
@@ -149,8 +152,8 @@ local function FillHistory()
             r.a:SetText(GK.Show(e.o.n))
             r.b:SetText(GK.Coins(e.amount))
             local st = STATUS[e.status] or { e.status }
-            Paint(r.cells[3], st[1], st[2] or (e.status == "unpaid" and GK.BLOOD or GK.FADED))
-            Paint(r.cells[4], e.o.doneAt and ("fulfilled " .. GK.Ago(e.o.doneAt)) or "", GK.FADED)
+            Paint(r.cells[3], st[1], st[2] or ((e.status == "unpaid" or e.status == "refused") and GK.BLOOD or GK.FADED))
+            Paint(r.cells[4], GK.KilledAt(e.o) and ("fulfilled " .. GK.Ago(GK.KilledAt(e.o))) or "", GK.FADED)
         end
     end
     f.more:SetText(#list > #f.rows and ("and %d older"):format(#list - #f.rows)

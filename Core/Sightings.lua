@@ -20,6 +20,34 @@ local alerted, shared = {}, {}             -- [order key] = GetTime() of the las
 local plates = {}                          -- nameplate units on screen
 local trackedAt = {}                       -- [key] = GetTime() of the last "Death Note: ... is near"
 
+-- Someone we just put on a kill order or in the Death Note warns only after a moment (Grudgekeeper 1.16.0): "irriterende
+-- om du ligger død og setter dem på death note elns og insta pinger spilleren". It still warns, ten seconds on
+-- (GK.JustAdded). The eye comes at once.
+local JUST_ADDED = 10
+local addedAt = {}                         -- [key] = GetTime() we put them on a list; gone once looked at after
+
+local function Quiet(key)
+    local t = key and addedAt[key]
+    if not t then return false end
+    if GetTime() - t < JUST_ADDED then return true end
+    addedAt[key] = nil
+    return false
+end
+
+local function LookAgain()
+    for unit in pairs(plates) do GK.See(unit) end
+    GK.See("target")
+    GK.See("mouseover")
+end
+
+--- We just put them on a list (GK.Track, GK.PostOrder): no warning about them for JUST_ADDED seconds, then whoever is
+--- in sight is looked at again, so one standing in front of you is warned of then.
+function GK.JustAdded(key)
+    if not key then return end
+    addedAt[key] = GetTime()
+    C_Timer.After(JUST_ADDED + 0.1, LookAgain)
+end
+
 function GK.SeenCount() return count end
 
 --- What we saw of someone lately, by GUID or key: { key, guid, c, r, rf, l, t, z } or nil.
@@ -335,12 +363,9 @@ function GK.Track(t)
     list[key] = e
     trackVersion = trackVersion + 1
     GK.Changed()
-    -- Whoever is in sight now is looked at again, so tracking someone in front of you warns at once, as
-    -- their coming into sight would. Only the plates were looked at again before, and the eye came with no
-    -- warning and no sound: "og det lager ingen lyd" (the owner, 2026-11-12).
-    for unit in pairs(plates) do GK.See(unit) end
-    GK.See("target")
-    GK.See("mouseover")
+    -- Whoever is in sight is looked at again ten seconds on (GK.JustAdded), so tracking someone in front of you warns
+    -- then: at once it went off while you were still dead (Grudgekeeper 1.16.0).
+    GK.JustAdded(key)
     return true
 end
 
@@ -369,6 +394,7 @@ end
 --- ALERT_GAP, as a kill order's target. Not asked for in the settings: tracking them was the asking.
 local function TrackedNear(key, e, s)
     e.c, e.r, e.l = s.c or e.c, s.r or e.r, s.l or e.l
+    if Quiet(key) then return end                                -- just written in (GK.JustAdded)
     local now = GetTime()
     if trackedAt[key] and now - trackedAt[key] < ALERT_GAP then return end
     trackedAt[key] = now
@@ -469,7 +495,8 @@ local function Spotted(order, s)
         end
     end
     if loud and GK.WarnStyle("alertNear") ~= "off" then
-        if not alerted[order.key] or now - alerted[order.key] > ALERT_GAP then
+        -- not while the order is just posted by us (GK.JustAdded)
+        if not Quiet(order.n) and (not alerted[order.key] or now - alerted[order.key] > ALERT_GAP) then
             alerted[order.key] = now
             GK.WarnAs("alertNear", ("%s is near!"):format(GK.Show(order.n)), true, nil, order.n, order.key)
         end

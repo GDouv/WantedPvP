@@ -1,6 +1,6 @@
 -- Grudgekeeper - writing a kill order: the who-picker's right half (Pick.lua), a short WANTED poster with whom it
--- is about in its window, the bounty and a line about why. "Seal it" sends it to the guild and the window stays,
--- for the next one. No gold changes hands now: whoever fulfils the order is paid by you, by mail (Mail.lua fills
+-- is about in its window, the bounty and a line about why. "Post it" sends a new order and closes the window; adding
+-- to a pot or changing yours keeps it, for the next one (Grudgekeeper 1.16.0). No gold changes hands now: whoever fulfils the order is paid by you, by mail (Mail.lua fills
 -- the letter in). With the Death list's picker the same half holds your note.
 -- It was a poster of its own that took the search's place: "litt kleint at den switcher til wanted posteren helt
 -- ... vi utvider søkevinduet til dobbelt så bredt og har deler av designet for wanted posteren på høyre side. da
@@ -160,7 +160,11 @@ end
 function GK.PostSubmit(t, copper, note, plan, kills)
     plan = plan or GK.PostPlan(t)
     if plan.pot then
-        GK.Contribute(plan.pot, copper)
+        local ok, why = GK.Contribute(plan.pot, copper)
+        if not ok and why then                          -- Wanted PvP: the refusal lock (GK.RefuseLocked)
+            print(GK.TAG .. ": " .. why)
+            return false
+        end
     else
         local o, why = GK.PostOrder(t, copper, note, nil, kills)
         if not o then
@@ -251,6 +255,7 @@ local function Seal()
         local kills = frame.kills:IsShown() and tonumber(frame.kills:GetText()) or 1
         if not GK.PostSubmit(target, copper, frame.note:GetText(), plan, kills) then return end
         frame.note:ClearFocus()
+        if plan and plan.case == "new" and GK.ClosePicker then return GK.ClosePicker() end   -- posted: the window goes
         Dress(target)
         Said("Sealed. Pick the next one, or Close.")
     end
@@ -350,7 +355,7 @@ local function Build(parent)
     frame.small:SetSpacing(2)
     if frame.small.SetMaxLines then frame.small:SetMaxLines(4) end
 
-    frame.seal = GK.FrameButton(frame, "Seal it", 140, Seal)
+    frame.seal = GK.FrameButton(frame, "Post it", 140, Seal)
     frame.seal:SetPoint("BOTTOMRIGHT", -16, 14)
     -- what gives way to your list of ten (ShowFull)
     frame.sheetParts = { top, foot, back, frame.face, frame.crest, frame.crestRing, frame.name, frame.level,
@@ -429,6 +434,14 @@ function GK.PostPlan(t)
             p.small = p.small .. (" It is for %d kills, %d got."):format(GK.KillsFor(pot), (GK.KillsGot(pot)))
         end
         p.amount = pot.pot and pot.pot[me] or 0
+        -- Wanted PvP: refused too much this past week - no new gold (taking a share out stays open)
+        if p.amount == 0 and GK.RefuseLocked then
+            local locked, refused, owed = GK.RefuseLocked(me)
+            if locked then
+                p.small = ("You refused to pay %d of %d bounties this past week: no new gold for now."):format(refused, owed)
+                p.blocked = true
+            end
+        end
         if p.amount > 0 then
             -- a share is set, never added to (GK.Contribute): with one in already the sheet says so
             p.small = ("%s already has an order on them: %s in all. Your share is %s now. A new amount replaces it.")
@@ -444,7 +457,7 @@ function GK.PostPlan(t)
         -- Wanted PvP: how many kills it may be for (GK.MaxKillsOn)
         local most = GK.MaxKillsOn and GK.MaxKillsOn(t.key) or 1
         if most > 1 then p.small = p.small .. (". Up to %d kills, each paid to whoever lands it."):format(most) end
-        p.button = mine and "Change it" or "Seal it"
+        p.button = mine and "Change it" or "Post it"
         -- Public: the guards (Guild.lua, GK.OrderBlocked): said here, before anything is typed
         if not mine and GK.OrderBlocked then
             local why = GK.OrderBlocked(LIB.Me(), UnitLevel and UnitLevel("player"), t, nil)

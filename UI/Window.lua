@@ -168,11 +168,18 @@ end
 --- start to the next, so a page never shows what the page before showed: after 1-9 of 10 the last page
 --- used to be 2-10, the list pushed back to fill it ("page turning burde jo ikke vise de samme", the
 --- owner, 2026-11-07).
-function GK.PageStarts(items, perPage)
+--- pin: where a row that stays in sight stands in the list (the leaderboard's own row, def.pinMine). On a page it is not
+--- on it takes the page's last row, so that page holds one row fewer of the rest; on one page nothing changes.
+--- (Grudgekeeper 1.16.0)
+function GK.PageStarts(items, perPage, pin)
     perPage = perPage or ROWS
+    if pin and #items <= perPage then pin = nil end
     local starts, at = { 0 }, 0
-    while at + perPage < #items do
-        local nextAt = at + perPage
+    while true do
+        local room = perPage
+        if pin and (pin <= at or pin > at + perPage) then room = perPage - 1 end
+        if at + room >= #items then break end
+        local nextAt = at + room
         if items[nextAt] and items[nextAt].header and nextAt - 1 > at then nextAt = nextAt - 1 end
         starts[#starts + 1] = nextAt
         at = nextAt
@@ -328,7 +335,7 @@ local function OrderRow(o, me)
     else
         it.faded, it.right, it.rightColour = true, STATE_WORD[o.state] or "", BLOOD
         it.sub = (o.doneBy and ("by " .. (GK.KillsFor(o) > 1 and GK.GotBy(o)
-            or (o.doneBy == me and "you" or GK.Show(o.doneBy))) .. " - ") or "") .. GK.Ago(o.paidAt or o.doneAt)
+            or (o.doneBy == me and "you" or GK.Show(o.doneBy))) .. " - ") or "") .. GK.Ago(o.paidAt or GK.KilledAt(o))
     end
     return it
 end
@@ -380,7 +387,7 @@ end
 --- Was this order got lately enough to be under Done?
 function ordersPage.Done(o)
     return o ~= nil and (o.state == "d" or o.state == "p") and o.doneBy ~= nil
-        and time() - (o.doneAt or 0) < DONE_DAYS * GK.DAY
+        and time() - (GK.KilledAt(o) or 0) < DONE_DAYS * GK.DAY
 end
 
 --- A row's card for an order got: the order's card, said as what was got (DetailCard).
@@ -400,7 +407,7 @@ local function DoneItems()
         local bits = { (GK.KillsFor(o) > 1 and GK.GotBy(o, true)                    -- Wanted PvP: each hunter's kills
             or (mine and "you" or GK.Show(o.doneBy))) .. " got them" }
         if o.doneZone and o.doneZone ~= "" then bits[#bits + 1] = o.doneZone end
-        bits[#bits + 1] = GK.Ago(o.doneAt)
+        bits[#bits + 1] = GK.Ago(GK.KilledAt(o))           -- when it happened (Grudgekeeper 1.16.0)
         local pot = GK.Pot(o)
         -- Wanted PvP: whether its bounty was paid (GK.PaidState), at the head of the line under the name
         local state = pot > 0 and GK.PaidState(o) or nil
@@ -408,7 +415,7 @@ local function DoneItems()
         items[#items + 1] = { key = "d:" .. o.key, name = GK.Show(o.n), class = o.c, face = { key = o.n, c = o.c },
             desc = Short(o.l, o.c, o.r), sub = table.concat(bits, " - "), right = pot > 0 and GK.Coins(pot) or "",
             rightColour = (state == "unpaid" and BLOOD) or nil,
-            select = DoneSpec(o), ts = o.doneAt, own = mine or nil }
+            select = DoneSpec(o), ts = GK.KilledAt(o), own = mine or nil }
     end
     return items, "No kill order got in the last week. The open ones are under All."
 end
@@ -443,7 +450,7 @@ local function OrderItems()
     local function Said(o)
         if (o.state == "d" or o.state == "p") and o.doneBy and o.doneAt then
             local who = LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy)
-            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(o.doneAt))
+            return ("on %s, was got by %s %s."):format(GK.Show(o.n), who, GK.Ago(GK.KilledAt(o)))
         end
         return ("on %s, was posted %s."):format(GK.Show(o.n), GK.Ago(o.t))
     end
@@ -1063,6 +1070,8 @@ GK.LedgerPages = {
                    { text = "Mine", on = v == "mine", click = function() ordersPage.view = "mine" end },
                    { text = "Done", on = v == "done", click = function() ordersPage.view = "done" end } }
       end,
+      -- Rules at the tabs' right end, on every view (Grudgekeeper 1.16.0 has it on its public board; ours is all public)
+      rules = function() return true end,
       -- under the list, so nobody takes Done for all there is
       foot = function()
           if ordersPage.view ~= "done" then return nil end
@@ -1083,6 +1092,7 @@ GK.LedgerPages = {
       setView = function(view) guildView = view end,
       getView = function() return guildView end,
       onlyMine = function() return false end,
+      pinMine = true,                                       -- your row at the foot of every page it is not on (Refresh)
       items = function() return BoardItems() end,
       headings = function()
           return { { "#", 12 }, { "Name", NAME_X_RANKED + 4 }, { "K", BOARD_K, "CENTER" }, { "D", BOARD_D, "CENTER" },
@@ -1319,7 +1329,7 @@ local function DetailCard(spec)
         local word = STATE_WORD[o.state] or "CLOSED"
         local rows = { { "Closed", ("%s%s, %s"):format(word:sub(1, 1) .. word:sub(2):lower(),
             o.doneBy and (" by " .. (GK.KillsFor(o) > 1 and GK.GotBy(o) or GK.WhoGotThem(o.doneBy, o.helpers))) or "",
-            GK.Ago(o.paidAt or o.doneAt)) } }
+            GK.Ago(o.paidAt or GK.KilledAt(o))) } }
         -- where they were got, the bounty it carried, who posted it and why: what a guildie who was not
         -- there asks, from the news line of it ("når man trykker på den linjen i news så burde det være mer
         -- info om hvem som la ut kill order, for hvor mye og slikt", the owner, 2026-11-16)
@@ -1341,22 +1351,49 @@ local function DetailCard(spec)
             if e.o == o then owe[#owe + 1] = ("%s %s"):format(GK.Show(e.to), GK.MoneyText(e.share)) end
         end
         local oweRow
+        local buttons = {}
         if #owe > 0 then
             oweRow = { "You owe", ("%s - mail or trade it, and it is marked paid."):format(#owe == 1 and owe[1]
                 or (table.concat(owe, ", ", 1, #owe - 1) .. " and " .. owe[#owe])) }
             rows[2] = oweRow
-            d.buttons = { { "Mark as paid", function() GK.PayShare(o) end } }
+            buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
+            -- Wanted PvP: a payer who doesn't believe the kill says so (Grudgekeeper 1.16.0's refusal, GK.RefusePay)
+            buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }
+        elseif GK.IRefused and GK.IRefused(o) then
+            oweRow = { "You refused", "to pay this bounty. Paying it after all takes that back." }
+            rows[2] = oweRow
+            buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
+            buttons[#buttons + 1] = { "Take it back", function() GK.RefusePay(o, false) end }
+        end
+        -- Wanted PvP: what is owed to us on it, as a hunter, and our word on whether it came (GK.SayGot)
+        if #buttons == 0 and GK.OwedToMe then
+            local due = {}
+            for _, e in ipairs(GK.OwedToMe()) do
+                if e.o == o then
+                    local word = GK.GotWord(o, e.from, LIB.Me())
+                    local refused = GK.Refused(o, e.from, LIB.Me()) and " - refused" or ""
+                    due[#due + 1] = ("%s %s%s"):format(GK.Show(e.from), GK.MoneyText(e.share),
+                        word == "n" and " - not received" or refused)
+                end
+            end
+            if #due > 0 then
+                oweRow = { "Owed to you", table.concat(due, ", ") }
+                rows[2] = oweRow
+                buttons[#buttons + 1] = { "I was paid", function() GK.SayAllGot(o, "r") end }
+                buttons[#buttons + 1] = { "I wasn't paid", function() GK.SayAllGot(o, "n") end }
+            end
         end
         -- yours to tell, by your kill or with you there: here too, since a read letter is gone (GK.TellOrder)
         if GK.CanTellOrder(o) then
-            d.buttons = { { "Tell the guild", function() GK.TellOrder(o) end }, d.buttons and d.buttons[1] }
+            table.insert(buttons, #buttons > 0 and #buttons + 1 or 1, { "Tell the guild", function() GK.TellOrder(o) end })
         end
+        if #buttons > 0 then d.buttons = buttons end
         -- A row under Done (#16): the card is what was got, as the mockup has it - when over the name, who got
         -- them under it, then the bounty, when and how many helped, the order and its pot. The target's own
         -- score and History are a click away on any other page of theirs.
         if spec.done and (o.state == "d" or o.state == "p") and o.doneBy then
             local rich = d.rich
-            local ago = AgoShort(o.doneAt)
+            local ago = AgoShort(GK.KilledAt(o))
             rich.kicker = "Done - " .. ago:gsub("^(%d+)(%a)", "%1 %2")              -- "DONE - 2 H AGO"
             rich.sub = "Got by " .. (LIB.IsMyStoredName(o.doneBy) and "you" or GK.Show(o.doneBy))
             if o.doneZone and o.doneZone ~= "" then
@@ -2184,6 +2221,13 @@ local function BuildList(page)
             if GK.LedgerPages[tab].views then selected[tab], pinned = nil, nil end
         end)
     end
+    -- Rules, at the right end of the tabs on a page with def.rules (Kill orders): a word like the tabs that opens the
+    -- rules and switches no view, so the page stays as it was (Rules.lua, GK.OpenRules; Grudgekeeper 1.16.0)
+    page.rules = Link(function() end)
+    page.rules:Set("Rules", false)
+    page.rules.tip = "Who you can post on, the limits, and how paying works."
+    page.rules:SetScript("OnClick", function() if GK.OpenRules then GK.OpenRules() end end)
+    page.rules:Hide()
     page.tabRule = page:CreateTexture(nil, "BORDER")
     Paint(page.tabRule, "rule")
     page.tabRule:SetHeight(1)
@@ -3799,6 +3843,7 @@ Refresh = function()
     -- the page's views as ink tabs on the paper, under the title, with a rule under the row of them
     local links = def.links and def.links() or {}
     local last
+    local linksEnd = 10                                -- where the row of them ends, from the page's left
     for i, b in ipairs(list.links) do
         local l = links[i]
         b:SetShown(l ~= nil)
@@ -3807,20 +3852,38 @@ Refresh = function()
             b.click, b.tip = l.click, l.tip
             b:ClearAllPoints()
             if last then b:SetPoint("LEFT", last, "RIGHT", TAB_INK_GAP, 0) else b:SetPoint("TOPLEFT", 10, -TAB_INK_Y) end
+            linksEnd = linksEnd + (last and TAB_INK_GAP or 0) + (b:GetWidth() or 0)
             last = b
         end
     end
     list.tabRule:SetShown(last ~= nil)
+    local rules = last ~= nil and def.rules ~= nil and def.rules() and true or false
+    list.rules:SetShown(rules)
+    if rules then
+        list.rules:Set("Rules", false)                 -- in the skin of the moment, as the tabs are
+        list.rules:ClearAllPoints()
+        list.rules:SetPoint("TOPRIGHT", list, "TOPRIGHT", -12, -TAB_INK_Y)
+    end
     local sortable, mineShown = def.sortable == true, MineShown(def)
     list.mine:SetShown(mineShown)
     if mineShown then
         list.mine:Set("Only mine", GK.db.mineOnly == true)
     end
-    -- the tail (the leaderboard's "resets in 1 day") at the tabs' right end, short of Only mine
-    list.reset:ClearAllPoints()
-    list.reset:SetPoint("TOPRIGHT", list, "TOPRIGHT", -(mineShown and list.mine.width + 14 or 12), -(TAB_INK_Y + 3))
-    list.reset:SetText(last and def.linksTail and def.linksTail() or "")
+    -- the tail (the leaderboard's "resets in 1 day") at the tabs' right end, short of Only mine. Where the tabs leave
+    -- it no room (the game's font is wider than ours), in the bottom left, level with the page count, where a picker
+    -- would be; on a page with a picker or a foot line there, not at all (Grudgekeeper 1.16.0).
     local pick = last and def.picker and def.picker() or nil
+    local tailRight = mineShown and list.mine.width + 14 or 12
+    local tail = last and def.linksTail and def.linksTail() or ""
+    list.reset:ClearAllPoints()
+    list.reset:SetText(tail)
+    if tail ~= "" and TextWidth(list.reset) > PAGE_W - tailRight - linksEnd - 8 then
+        local footed = #items > 0 and def.foot and def.foot() ~= nil
+        list.reset:SetText((pick or footed) and "" or (tail:gsub("^%-%s+r", "R")))
+        list.reset:SetPoint("LEFT", list, "BOTTOMLEFT", 12, 22)
+    else
+        list.reset:SetPoint("TOPRIGHT", list, "TOPRIGHT", -tailRight, -(TAB_INK_Y + 3))
+    end
     list.picker:SetShown(pick ~= nil)
     if pick then
         list.picker:Set(pick)
@@ -3867,8 +3930,18 @@ Refresh = function()
             else b:SetPoint("BOTTOMLEFT", list, "TOPLEFT", h[2], -(LIST_TOP - 6)) end
         end
     end
-    -- whole pages: the page the offset falls in, and where it stops
-    local starts = GK.PageStarts(items, perPage)
+    -- whole pages: the page the offset falls in, and where it stops. Your own row on the leaderboard stays in sight: on
+    -- a page it is not on, at its foot under a line (def.pinMine, Grudgekeeper 1.16.0) - a public board runs to pages
+    local pin
+    if def.pinMine then
+        for i, it in ipairs(items) do
+            if it.mine then
+                pin = i
+                break
+            end
+        end
+    end
+    local starts = GK.PageStarts(items, perPage, pin)
     list.starts = starts
     local at = 1
     for i, s in ipairs(starts) do
@@ -3876,11 +3949,14 @@ Refresh = function()
     end
     offset = starts[at]
     local stop = starts[at + 1] or #items              -- the last item on this page
+    local pinned = pin and #starts > 1 and (pin <= offset or pin > stop) and items[pin] or nil
     for i, row in ipairs(list.rows) do
         local it = offset + i <= stop and items[i + offset] or nil
+        if not it and pinned and i == stop - offset + 1 then it = pinned end
         if it then
             row:Show()
             FillRow(row, it, chosen ~= nil and it.key == chosen.key)
+            if it == pinned then row.over:Show() end           -- not in its place: the line says so
         else
             -- a row the list no longer reaches, under the mouse: its tooltip goes with it, as a heading's does
             if row.tipped then

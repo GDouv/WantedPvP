@@ -873,7 +873,8 @@ Fill = function()
             Colour(row.name, GK.ClassInk(o.c) or GK.INK)          -- their class's colour in the Classic skin
             if o == got then
                 -- no time where we only came to hear of it afterwards (o.late, Guild.lua)
-                row.pot:SetText(o.late and "" or (GK.Ago(o.doneAt):gsub(" ago$", "")))
+                -- no time where we only came to hear of it afterwards and nobody said when (o.late, o.killedAt)
+                row.pot:SetText((o.late and not o.killedAt) and "" or (GK.Ago(GK.KilledAt(o)):gsub(" ago$", "")))
                 Colour(row.pot, GK.FADED)
                 -- whole names if the row has the room for them, else first names
                 row.what:SetText("got by " .. GK.GotBy(o))
