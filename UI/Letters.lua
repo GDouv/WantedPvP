@@ -532,8 +532,13 @@ local PATCH_NOTES = {
             { "Relays", "A bounty for several kills passed on by another player keeps its kills." },
         } },
     }, { "Read the rules", function() GK.OpenRules() end } },
+    ["2.4.1"] = { "8 December 2026", {
+        { "Fixes", {
+            { "Double deaths", "One death to an enemy player no longer counts as two." },
+        } },
+    } },
 }
-local PATCH_LATEST = "2.4.0"
+local PATCH_LATEST = "2.4.1"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390

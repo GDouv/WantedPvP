@@ -1,5 +1,10 @@
 # Changelog
 
+## Wanted PvP 2.4.1 (based on Grudgekeeper 1.16.1)
+
+- **Double deaths.** One death to an enemy player could count as two: when the game sent "you died" a second time with no new death recap, the last recap was read again, and its enemy got a second death - on your record, on theirs, and in the news of the whole side. A death recap now counts once, even after a /reload while dead (Grudgekeeper 1.16.1's fix, vBaustad/Grudgekeeper#62).
+- Grudgekeeper 1.16.1's other change, public kill orders lasting a week instead of 48 hours, is for its own public board: Wanted PvP's kill orders already last 7 days.
+
 ## Wanted PvP 2.4.0 (based on Grudgekeeper 1.16.0)
 
 Selected parts of Grudgekeeper 1.16.0 by vebjorn, ported by hand. Its public board, the switch that turns it on and the GUILD ONLY / PUBLIC / ONLY YOU labels are left out: on Wanted PvP everything is public already. The bounty cap (1000 gold), the targets (any enemy) and the 7-day orders stay as they were.
