@@ -445,7 +445,7 @@ function GK.SettingsChapters()
           intro = "How loud Wanted PvP is: every splash, toast, warning and letter.",
           rows = {
             { kind = "line", label = "Volume", height = 54,
-              help = "Your own sounds and other players', the warnings and the ledger's.",
+              help = "Your own sounds and other players', the warnings and the window's.",
               parts = {
                 Slide(268, 190, function() return math.floor((tonumber(GK.db.soundVolume) or 0.6) * 100 + 0.5) end,
                     function(v) GK.db.soundVolume = v / 100 end),
@@ -571,22 +571,23 @@ function GK.SettingsChapters()
                   GK.RefreshGuildTab()
               end },
             { kind = "check", key = "minimap", label = "Minimap button",
-              help = "Left-click opens the ledger, right-click the settings.",
+              help = "Left-click opens Wanted PvP, right-click the settings.",
               get = function() return not (GK.db.minimap and GK.db.minimap.hide) end,
               set = function(on) GK.SetMinimapShown(on) end },
           } },
         { group = "GENERAL", name = "Appearance", title = "Appearance",
-          intro = "The ledger, portraits and screenshots.",
+          intro = "Theme, portraits, sounds and screenshots.",
           rows = {
             -- the skin dresses the ledger and the notes (GK.SetLook), never these pages; the letters and the
             -- kill order's poster are the Sheriff's paper in both
-            { kind = "line", label = "Ledger skin", height = 48, parts = {
+            -- Theme, not Ledger skin (Grudgekeeper 1.17.0: "finn bedre ord for hele appen")
+            { kind = "line", label = "Theme", height = 48, parts = {
                 Drop(212, 180, Cell("look", SKINS, function() return GK.db.look or "parchment" end,
                     function(value) GK.SetLook(value) end)) } },
             -- the faces go with neither skin ("classic portraits no matter what ... en egen settings
             -- uavhengig av classic/parchment settings", the owner, 2026-11-11)
             Check("oldPortraits", "Old race portraits", "Faces from the old character screen. Off: today's icons."),
-            Check("sound", "Ledger and letter sounds", "Pages, tabs and letters. The notifications have their own."),
+            Check("sound", "Window and letter sounds", "Pages, tabs and letters. The notifications have their own."),
             Ruled(),
             Section("SCREENSHOTS"),
             Check("shotFulfil", "When I fulfil a kill order"),
@@ -1301,14 +1302,20 @@ local function Build()
 end
 
 --- Open the settings, in a fight too: plain frames, nothing of the game's own. chapter: its name, to turn
---- to it. The ledger opens on them, or turns to them where it is open.
-function GK.OpenOptions(chapter)
+--- to it. key: a setting on that page, its row lit a moment as a search's hit is (a map pin's right-click,
+--- MapPins.lua, from Grudgekeeper 1.17.0). The window opens on them, or turns to them where it is open.
+function GK.OpenOptions(chapter, key)
     if not win then Build() end
     local turnTo = current
     for i, ch in ipairs(chapters) do
         if ch.name == chapter then turnTo = i end
     end
     Select(turnTo)
+    if key then
+        for ri, row in ipairs(pages[current].rows) do
+            if row.setting and row.setting.key == key then GoTo({ chapter = turnTo, row = ri }) break end
+        end
+    end
     GK.ShowLedgerSettings()
     return true
 end
@@ -1336,7 +1343,7 @@ function GK.RegisterOptions()
         note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -8)
         note:SetWidth(520)
         note:SetJustifyH("LEFT")
-        note:SetText("Wanted PvP keeps its settings in its own ledger. The Settings button on the ledger, a "
+        note:SetText("Wanted PvP keeps its settings in its own window. The Settings button in that window, a "
             .. "right-click on the minimap button and /wpvp options open them too.")
         local open = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
         open:SetSize(220, 24)

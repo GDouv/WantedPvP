@@ -286,7 +286,7 @@ end
 -- the end of NEWS, and its words in NEWS_WORDS.
 -- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
 local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0", "2.3.0",
-    "2.4.0" }
+    "2.4.0", "2.5.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -375,6 +375,11 @@ local NEWS_WORDS = {
         "",
         "Don't believe a kill? Say you won't pay, on its card. But refuse too often and you post nothing for a while.",
     }, "seal_red", "Rules", function() GK.OpenRules() end },
+    ["2.5.0"] = { "Patch notes", {
+        "Your pet's killing blows now count as your kills, and the lists with tabs have a search box.",
+        "",
+        "Open the patch notes to see what's new.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.5.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -537,8 +542,23 @@ local PATCH_NOTES = {
             { "Double deaths", "One death to an enemy player no longer counts as two." },
         } },
     } },
+    -- Grudgekeeper 1.17.0's, ported by hand: everything but its top 100 on the leaderboards (ours shows everyone)
+    ["2.5.0"] = { "10 December 2026", {
+        { "New", {
+            { "Pet kills", "Your pet's killing blow on an enemy player now counts as your kill, not an assist.",
+              "Still getting an assist when your pet finishes someone? /wpvp debug says why." },
+            { "Search", "Type part of a name in the search box beside a list's tabs to find a player. Esc shows the whole list again." },
+            { "Sorting", "Sort Kill orders (most gold or newest) and your Death Note (name, last fought or score) with the Sort box in the bottom left." },
+        } },
+        { "Changed", {
+            { "Karma cards", "Shame and Kudos cards are easier to read: how many players and votes at the top, each note on its own row." },
+            { "Map pins", "Right-click a skull on the map to open the setting that turns them off." },
+            { "Theme", "The Ledger skin setting is now called Theme, under Settings > Appearance." },
+            { "Shorter help", "A command that doesn't exist gets one line of help. /wpvp help lists them all." },
+        } },
+    }, { "Open settings", function() GK.OpenOptions("Appearance") end } },
 }
-local PATCH_LATEST = "2.4.1"
+local PATCH_LATEST = "2.5.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -1805,7 +1825,7 @@ local function BuildLetter()
     end)
     f.faceButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Open in the ledger", 1, 1, 1)
+        GameTooltip:AddLine("Open in Wanted PvP", 1, 1, 1)
         GameTooltip:Show()
     end)
     f.faceButton:SetScript("OnLeave", function() GameTooltip:Hide() end)

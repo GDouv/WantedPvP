@@ -35,6 +35,8 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 - **Contrôle de niveau** : un joueur dont le niveau est impossible, ou dont le score ne peut pas venir de ses kills,
   est masqué automatiquement. Settings, Public channel, Hidden players (ou `/wpvp hidden`) liste tous les joueurs
   masqués, avec un bouton pour les réafficher.
+- **Le classement complet** : tous ceux qui ont marqué des points y sont, page par page, avec ta propre ligne
+  toujours visible (Grudgekeeper s'arrête au top 100).
 - **Notes Shame et Kudos personnelles** par défaut (partage au choix : Settings, Sharing).
 - **Volume propre à l'addon** : un curseur pour tous les sons (Settings, Sound), et un bouton ▶ à côté de chaque son pour l'écouter.
 - **Anti-spam** : 30 messages par joueur et par 10 secondes ; `/wpvp ignore <nom>`.
@@ -42,7 +44,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 
 ## Commandes
 
-- `/wpvp` : ouvrir le registre. `/wpvp options` : paramètres.
+- `/wpvp` : ouvrir la fenêtre. `/wpvp options` : paramètres. `/wpvp help` : toutes les commandes.
 - `/wpvp channel`, `/wpvp channel <nom>`, `/wpvp channel default`
 - `/wpvp ignore <nom>`, `/wpvp unignore <nom>`, `/wpvp ignored`
 - `/wpvp hide <nom>`, `/wpvp unhide <nom>`, `/wpvp hidden`

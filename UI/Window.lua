@@ -58,6 +58,9 @@ local EMPTY_X = NAME_X + 4                           -- an empty list's words, w
 local TIP_GAP = 28
 local LIST_TOP = 96                                  -- the first row, down from the page's top
 local TAB_INK_Y, TAB_INK_GAP = 40, 16                -- the ink tabs under the title: how far down, and apart
+-- The search box at the tabs' right end (Grudgekeeper 1.17.0, #75): a ruled box, not a word on the paper. SEARCH_W wide
+-- where the tabs leave the room, and not shown under SEARCH_MIN.
+local SEARCH_W, SEARCH_MIN, SEARCH_H = 132, 80, 20
 local PICKER_W = 150                                -- Grudges' character box, bottom left: room for All my characters
 -- The foot of a list: its rows stop over the page arrows (page.count, 16 up, the arrows round it), all that
 -- stands there since Letters and Settings went to the title bar (2026-11-18). A page fits as many rows as reach
@@ -151,16 +154,18 @@ local function Action(def)
 end
 
 --- line: something stands on the line under the title this time - words, tabs or links.
-local function ListFrame(def, line, foot)
+local function ListFrame(def, line, foot, boxed)
     local top = LIST_TOP
     if #Headings(def) == 0 then
         top = top - 30
         if not line then top = top - 16 end
     end
     -- a line at the foot (def.foot) takes two lines of small type from 14 up, 40 with its spacing: the rows stop
-    -- over it
-    local bottom = foot and PAGE_H - 42 or LIST_FOOT
-    return top, math.floor((bottom - top) / ROW_H)
+    -- over it. Over a box in the bottom left (def.picker: a sort box) it stands 26 higher, the box's height, and the
+    -- rows with it. Returns where the line goes too, up from the page's foot (Grudgekeeper 1.17.0).
+    local footY = (foot and boxed) and 40 or 14
+    local bottom = foot and PAGE_H - 28 - footY or LIST_FOOT
+    return top, math.floor((bottom - top) / ROW_H), footY
 end
 
 --- Where each page of a list starts (0-based offsets into it): perPage rows a page (ROWS, where a page does
@@ -214,6 +219,9 @@ local turned = false         -- folded: the page shows the detail, not the list
 -- tabs være der så man kan trykke på de for å komme tilbake isteden" (the owner).
 local settingsOn = false
 local SetSettings            -- made with the tabs, below
+-- What was typed in each page's search box, by tab (BuildList): for this showing of the window, which opens on whole
+-- lists again
+local searched = {}
 
 --- The book's art toned down: the generated parchment was "veldig bright" in the game. A part
 --- desaturation and a darker vertex colour, the same on the book, the sheets and the leather tabs, so
@@ -438,6 +446,18 @@ local function OrderItems()
         it.rule = i == 1 and #gold > 0 or nil
         items[#items + 1] = it
     end
+    -- Newest in the sort box (GK.PageSort, Grudgekeeper 1.17.0): every row by when it went up, the newest first, and
+    -- no line over those with no gold
+    if GK.PageSort("Kill orders") == "newest" then
+        local at = {}
+        for i, it in ipairs(items) do
+            at[it], it.rule = i, nil
+        end
+        table.sort(items, function(a, b)
+            if (a.ts or 0) ~= (b.ts or 0) then return (a.ts or 0) > (b.ts or 0) end
+            return at[a] < at[b]
+        end)
+    end
     if #items > 0 then return items, "" end
     -- Empty, it says when the last one was: what an empty page is missing is when something last happened on it
     -- ("noe tekst som sier at det ikke har skjedd noe her siste X timene", the owner, 2026-12-01). A closed order
@@ -591,6 +611,39 @@ local function FactionItems()
 end
 
 
+-- The orders a page's sort box offers (SortBox), its own first (Grudgekeeper 1.17.0): Kill orders' by gold or newest,
+-- and the Death Note's (asked for on CurseForge). A box in the bottom left, not headings over the rows: with those the
+-- Death Note was "veldig trangt".
+local SORTS = {
+    ["Kill orders"] = { { "gold", "Most gold" }, { "newest", "Newest" } },
+    ["Death Note"] = { { "name", "Name" }, { "met", "Last met" }, { "owed", "Score" } },
+}
+
+--- The order picked in a page's sort box, kept per page in GK.db.sortBy; one it does not offer is its own, the first.
+function GK.PageSort(name)
+    local options = SORTS[name]
+    local key = GK.db and type(GK.db.sortBy) == "table" and GK.db.sortBy[name] or nil
+    for _, o in ipairs(options) do
+        if o[1] == key then return key end
+    end
+    return options[1][1]
+end
+
+--- A page's sort box (def.picker): the game's dropdown box in the bottom left, as Grudges' character switch. Its own
+--- order keeps nothing in GK.db.sortBy, and a pick keeps the row chosen (keep).
+local function SortBox(name)
+    local options, on = SORTS[name], GK.PageSort(name)
+    local text = options[1][2]
+    for _, o in ipairs(options) do
+        if o[1] == on then text = o[2] end
+    end
+    return { text = "Sort: " .. text, on = on, options = options, tip = "Sort the list", keep = true,
+        pick = function(v)
+            if type(GK.db.sortBy) ~= "table" then GK.db.sortBy = {} end
+            GK.db.sortBy[name] = v ~= options[1][1] and v or nil
+        end }
+end
+
 -- Two lists of players since 2026-11-22, where Grudges was one from 2026-11-20 with both in it: "han vil ha en
 -- Deathnote tab. KUN de han selv har lagt på lista, ikke randoms han har møtt" (the owner, of a streamer's word).
 -- The Death list is whom you put there, and Grudges' Killed me what came by itself. Drawn first
@@ -606,15 +659,23 @@ local function DeathListItems()
     for key, t in pairs(GK.TrackedList() or c.tracked or {}) do
         tracked[#tracked + 1] = { key = key, t = t, s = GK.Seen and GK.Seen(key), name = GK.Show(key) }
     end
+    local foes, view = c.foes, nil
+    if GK.DeathNoteFoes then foes, view = GK.DeathNoteFoes() end
+    -- whoever was seen lately first, whatever the order: a warning names them, and here is where to find them. Then
+    -- the order picked in the sort box (GK.PageSort, Grudgekeeper 1.17.0): by name, by when you last fought them
+    -- (never last), or by how far they lead you
+    local by = GK.PageSort("Death Note")
+    local function Met(e) return foes[e.key] and foes[e.key].last or 0 end
+    local function Lead(e) return foes[e.key] and Owed(foes[e.key]) or 0 end
     table.sort(tracked, function(a, b)
         local x, y = a.s and a.s.t or -1, b.s and b.s.t or -1
         if x ~= y then return x > y end
+        if by == "met" and Met(a) ~= Met(b) then return Met(a) > Met(b) end
+        if by == "owed" and Lead(a) ~= Lead(b) then return Lead(a) > Lead(b) end
         if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
         return a.key < b.key
     end)
     local clock, wall = GetTime(), time()
-    local foes, view = c.foes, nil
-    if GK.DeathNoteFoes then foes, view = GK.DeathNoteFoes() end
     for _, e in ipairs(tracked) do
         local f = foes[e.key]
         local sub
@@ -1072,6 +1133,12 @@ GK.LedgerPages = {
       end,
       -- Rules at the tabs' right end, on every view (Grudgekeeper 1.16.0 has it on its public board; ours is all public)
       rules = function() return true end,
+      -- the sort box in the bottom left (SortBox, Grudgekeeper 1.17.0): Most gold, its own order, or Newest. Not on
+      -- Done, whose line stands there, nor over no orders at all
+      picker = function(listed)
+          if ordersPage.view == "done" or listed == 0 then return nil end
+          return SortBox("Kill orders")
+      end,
       -- under the list, so nobody takes Done for all there is
       foot = function()
           if ordersPage.view ~= "done" then return nil end
@@ -1110,7 +1177,10 @@ GK.LedgerPages = {
     -- en homage til animeen" (the owner), who picked the line under its title of four in our own words.
     -- nudge: on a second character of the account, one time for the account, the line and glowing button that
     -- offer one Death Note for them all (docs/alt-sync.md D1). Its panel takes the rows' place while open.
+    -- The sort box in its bottom left (SortBox, Grudgekeeper 1.17.0): by name, last met or score. None over an empty
+    -- Death Note.
     { name = "Death Note", headings = {},
+      picker = function(listed) return listed > 0 and SortBox("Death Note") or nil end,
       nudge = function() return GK.ShowAltNudge ~= nil and GK.ShowAltNudge() end,
       items = DeathListItems,
       icon = ICONS .. "Ability_Hunter_SniperShot",          -- the hunter's mark: marked to be hunted
@@ -1272,6 +1342,26 @@ end
 --- before the sort: Killed us by name is still the 25 who killed us most, A to Z, and Only mine finds yours
 --- if they are 40th. Returns a new list, or the same one untouched, and how many rows
 --- it had before the max.
+--- The rows whose name holds what was typed in the search box (Grudgekeeper 1.17.0, #75), in any case and as plain
+--- text, not a pattern. A heading goes with its rows, and goes when none is left under it. It runs before
+--- GK.SortItems, so a page with a max finds the 40th as well as the first 25.
+function GK.SearchItems(items, text)
+    if type(text) ~= "string" or text == "" then return items end
+    local want, out, head = text:lower(), {}, nil
+    for _, it in ipairs(items) do
+        if it.header then
+            head = it
+        elseif (it.name or ""):lower():find(want, 1, true) then
+            if head then
+                out[#out + 1] = head
+                head = nil
+            end
+            out[#out + 1] = it
+        end
+    end
+    return out
+end
+
 function GK.SortItems(items, page)
     local key, mineOnly = GK.SortKey(page), GK.db.mineOnly == true and MineShown(page)
     local max = page and page.max
@@ -2265,6 +2355,76 @@ local function BuildList(page)
     mine:HookScript("OnShow", function(self) self.label:Show() end)
     mine:HookScript("OnHide", function(self) self.label:Hide() end)
     page.mine = mine
+    -- Search (Grudgekeeper 1.17.0, #75): a ruled box at the tabs' right end with the game's glass in it, placed and
+    -- sized by Refresh where the tabs leave room. Typing shows the rows whose name holds the letters (GK.SearchItems);
+    -- Esc or the clear button empties it, Enter keeps the list.
+    local find = CreateFrame("EditBox", nil, page, "BackdropTemplate")
+    find:SetSize(SEARCH_W, SEARCH_H)
+    find:SetAutoFocus(false)
+    find:SetMaxLetters(24)
+    find:SetTextInsets(20, 18, 0, 0)
+    find:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    Ink(find, INK, TEXT_FONT, 11)
+    find.glass = find:CreateTexture(nil, "ARTWORK")
+    find.glass:SetAtlas("common-search-magnifyingglass")
+    find.glass:SetDesaturated(true)
+    find.glass:SetSize(13, 13)
+    find.glass:SetPoint("LEFT", 5, 0)
+    find.hint = find:CreateFontString(nil, "ARTWORK")
+    Ink(find.hint, FADED, TEXT_FONT, 11)
+    find.hint:SetPoint("LEFT", 21, 0)
+    find.hint:SetText("Search")
+    find.clear = CreateFrame("Button", nil, find)
+    find.clear:SetSize(14, 14)
+    find.clear:SetPoint("RIGHT", -3, 0)
+    find.clear.tex = find.clear:CreateTexture(nil, "ARTWORK")
+    find.clear.tex:SetAtlas("common-search-clearbutton")
+    find.clear.tex:SetAllPoints()
+    find.clear:Hide()
+    --- Its colours in the skin of the moment: ruled in ink on the parchment, in the frame's bronze in classic, and in
+    --- blood while typed in, so it is plain where the keys go.
+    function find:Paint()
+        local classic = GK.Classic and GK.Classic()
+        local edge = self.typing and BLOOD or classic and GK.LOOK.rule or INK
+        if classic then self:SetBackdropColor(0, 0, 0, 0.45) else self:SetBackdropColor(INK[1], INK[2], INK[3], 0.08) end
+        self:SetBackdropBorderColor(edge[1], edge[2], edge[3], classic and 0.9 or 0.7)
+        local g = classic and FADED or INK
+        self.glass:SetVertexColor(g[1], g[2], g[3])
+    end
+    --- What was typed, shown: the word Search in an empty box, the clear button in one with letters.
+    local function Shown(self)
+        local text = self:GetText() or ""
+        self.hint:SetShown(text == "")
+        self.clear:SetShown(text ~= "")
+    end
+    local function Empty(self)
+        self:SetText("")
+        self:ClearFocus()
+        Shown(self)
+        if searched[tab] then
+            searched[tab], offset = nil, 0
+            Refresh()
+        end
+    end
+    find:SetScript("OnTextChanged", function(self, userInput)
+        Shown(self)
+        if not userInput then return end
+        local text = ((self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+        searched[tab], offset = text ~= "" and text or nil, 0
+        Refresh()
+    end)
+    find:SetScript("OnEscapePressed", Empty)
+    find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    find:SetScript("OnEditFocusGained", function(self)
+        self.typing = true
+        self:Paint()
+    end)
+    find:SetScript("OnEditFocusLost", function(self)
+        self.typing = false
+        self:Paint()
+    end)
+    find.clear:SetScript("OnClick", function() Empty(find) end)
+    page.search = find
     -- The page's own action, where the eye starts: the game's red button on the title's line, at its
     -- right, naming what it does on this page ("Put someone on Shame"). Before, it was ink and a seal on the
     -- page, and "knapper osv ikke har noe tydelig 'jeg er en knapp'" (the owner, 2026-11-06); before that,
@@ -2292,7 +2452,8 @@ local function BuildList(page)
     -- The character switch on Grudges' Killed me (def.picker, docs/alt-sync.md D3): the game's own dropdown box, as
     -- the settings and the Looking For Group window have, in the bottom left (Refresh). Ink with an arrow first; "a bit
     -- hard to see. Can we make it like use a box like a lot of other wow settings already have" (the user,
-    -- 2026-11-27). A radio for This character, All my characters and each one.
+    -- 2026-11-27). A radio for This character, All my characters and each one. Kill orders' and the Death Note's sort
+    -- box too (SortBox, Grudgekeeper 1.17.0).
     local picker = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
     picker:SetWidth(PICKER_W)
     picker:SetupMenu(function(self, root)
@@ -2301,7 +2462,8 @@ local function BuildList(page)
         for _, o in ipairs(p.options) do
             root:CreateRadio(o[2], function() return p.on == o[1] end, function()
                 p.pick(o[1])
-                selected[tab], pinned, offset = nil, nil, 0
+                if not p.keep then selected[tab], pinned = nil, nil end        -- a sort keeps the row chosen
+                offset = 0
                 Refresh()
             end)
         end
@@ -2312,7 +2474,7 @@ local function BuildList(page)
     end
     picker:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Whose grudges to show")
+        GameTooltip:SetText(self.p and self.p.tip or "Whose grudges to show")
         GameTooltip:Show()
     end)
     picker:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2656,7 +2818,7 @@ local function FillRich(page, d, L)
         local top, drawn = y, 0
         -- the section's name in red capitals, its rows' labels in plain grey words: in the same small grey
         -- capitals, every label read as one more heading (the owner, 2026-11-06)
-        local head = Text(page, BLOOD, 10)
+        local head = Text(page, sec.ink or BLOOD, 10)        -- sec.ink: Kudos's green on the note card
         head:SetText(sec.head:upper())
         head:SetPoint("TOPLEFT", page, "TOPLEFT", pad, -y)
         local after = pad + math.ceil(TextWidth(head)) + 6
@@ -2715,6 +2877,67 @@ local function FillRich(page, d, L)
                 s:SetPoint("TOPLEFT", page, "TOPLEFT", pad + 30, -(y + 17))
                 y = y + 30
                 drawn = drawn + 1
+            end
+        elseif sec.kind == "notes" then
+            -- a note a row on a player's Shame or Kudos card (NotesUI.lua): its tag's icon, what it says on up to two
+            -- lines, who wrote it and when under that, its votes at the right. The owner's pick of three mockups: "B"
+            -- (2026-12-07). A row with plain set is a line of small type alone: "and 3 more."
+            local function Plain(text)
+                local t = Text(page, FADED, 11, inner, 1)
+                t:SetText(text)
+                t:SetPoint("TOPLEFT", page, "TOPLEFT", pad, -(y + 2))
+                y = y + 18
+                drawn = drawn + 1
+            end
+            local n, rows = 0, sec.rows
+            for i, e in ipairs(rows) do
+                if y + 14 > limit then break end
+                if e.plain then
+                    Plain(e.text)
+                else
+                    local room = inner - 30
+                    local r
+                    if e.right then
+                        r = Text(page, INK, 12)
+                        r:SetText(e.right)
+                        r:SetPoint("TOPRIGHT", page, "TOPLEFT", w - pad, -(y + 5))
+                        room = room - math.ceil(TextWidth(r)) - 10
+                    end
+                    local t = Text(page, INK, 12, room, 2)
+                    t:SetText(e.text)
+                    t:SetPoint("TOPLEFT", page, "TOPLEFT", pad + 30, -(y + 3))
+                    local th = Height(t, 13)
+                    local s = Text(page, FADED, 10, room, 1)
+                    s:SetText(e.under or "")
+                    s:SetPoint("TOPLEFT", page, "TOPLEFT", pad + 30, -(y + 3 + th + 3))
+                    local h = math.max(30, 3 + th + 3 + Height(s, 11) + 4)
+                    -- the whole row or none of it, as a fact's, and room under it for "and 3 more." while rows follow:
+                    -- on a card of long notes that line was the one cut, and nothing said there were more (2026-12-07)
+                    local after = i < #rows and 18 or 0
+                    if h + after > limit - y then
+                        t:Hide()
+                        s:Hide()
+                        if r then r:Hide() end
+                        local left = 0
+                        for j = i, #rows do left = left + (rows[j].plain and (rows[j].more or 0) or 1) end
+                        if left > 0 and y + 14 <= limit then Plain(("and %d more."):format(left)) end
+                        break
+                    end
+                    n = n + 1
+                    if n % 2 == 0 then
+                        local stripe = Flat(page, "stripe")
+                        stripe:SetPoint("TOPLEFT", page, "TOPLEFT", pad - 4, -(y - 1))
+                        stripe:SetSize(inner + 8, h)
+                    end
+                    local icon = Take(page.richParts.icons)
+                    icon:SetSize(22, 22)
+                    icon:SetPoint("TOPLEFT", page, "TOPLEFT", pad, -(y + 4))
+                    icon:SetTexture(e.icon or (MEDIA .. "portrait"))
+                    -- a tag's icon has its own dark border, trimmed as the note sheet trims it; a seal has none
+                    if e.trim then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon:SetTexCoord(0, 1, 0, 1) end
+                    y = y + h + 1
+                    drawn = drawn + 1
+                end
             end
         else
             -- facts: a label in plain words, its value beside it, and after the value - on its line when it
@@ -3068,6 +3291,7 @@ local function FillDetail(page, d, anyRows, quiet)
     page.blood:SetShown(d.blood == true)
     local y
     if rich then
+        Ink(page.kicker, rich.kickerInk or BLOOD, TEXT_FONT, 10)      -- Kudos's green on the note card
         page.kicker:SetText((rich.kicker or ""):upper())
         page.sealNum:SetText(rich.sealNum or "")
         for i = 1, #page.labels do page.labels[i]:SetText("") page.values[i]:SetText("") end
@@ -3731,8 +3955,8 @@ local function Build()
         return b
     end
     win.settings = TitleButton("button_settings", fold, function()
-        if settingsOn then return { SETTINGS or "Settings", "Back to the ledger: click again, or any tab." } end
-        return { SETTINGS or "Settings", "Wanted PvP's settings: letters, warnings, sharing, the look." }
+        if settingsOn then return { SETTINGS or "Settings", "Click again, or any tab, to go back." } end
+        return { SETTINGS or "Settings", "Wanted PvP's settings: letters, warnings, sharing, the theme." }
     end, function()
         -- the settings (Options.lua), a page of the ledger over both of its own; pressed in while they are up
         if settingsOn then
@@ -3745,8 +3969,8 @@ local function Build()
     win.letters = TitleButton("button_letters", win.settings, function()
         local n = GK.Unread()
         local out = { n > 0 and ("Letters - %d unread"):format(n) or "Letters",
-            "New kill orders, your new titles and what you are owed. A letter goes once it is read and closed - "
-                .. "the ledger keeps what it said." }
+            "New kill orders, your new titles and what you are owed. A letter disappears once you've read and "
+                .. "closed it, but Wanted PvP keeps what it said." }
         if n > 1 then out[#out + 1] = "Right-click: read them all" end
         return out
     end, function(_, button)
@@ -3794,6 +4018,11 @@ local function Build()
         grudgesWho = nil                             -- another character's grudges were a quick look (D3)
         GK.CloseLedgerSheets()
         LeaveSettings()                              -- opened again, it opens on its pages
+        for k in pairs(searched) do searched[k] = nil end     -- and on whole lists (the search box)
+        if win.list.search then
+            win.list.search:ClearFocus()
+            win.list.search.tab = nil
+        end
     end)
     Layout()
     SelectTab(tab)
@@ -3829,15 +4058,13 @@ Refresh = function()
     local folded = Folded()
     local def = GK.LedgerPages[tab]
     local items, empty = def.items()
-    local all = #items                                 -- before the page's max (GK.SortItems)
-    if def.sortable then items, all = GK.SortItems(items, def) end
+    local listed = #items                              -- before a search: the sort box stays while it finds nobody
     local list, detail = win.list, win.detail
     -- a card pinned from outside marks no row; one that has nothing to show any more lets the page choose
     local card = pinned and DetailCard(pinned)
     if not card then pinned = nil end
     -- the guild on watch's view has the versus page where a card would be, unless a card was asked for
     local versus = not pinned and def.versus and def.versus() or nil
-    local chosen = not pinned and not versus and Chosen(items) or nil
     -- the list page
     list.title:SetText(def.name)
     -- the page's views as ink tabs on the paper, under the title, with a rule under the row of them
@@ -3869,17 +4096,49 @@ Refresh = function()
     if mineShown then
         list.mine:Set("Only mine", GK.db.mineOnly == true)
     end
-    -- the tail (the leaderboard's "resets in 1 day") at the tabs' right end, short of Only mine. Where the tabs leave
-    -- it no room (the game's font is wider than ours), in the bottom left, level with the page count, where a picker
-    -- would be; on a page with a picker or a foot line there, not at all (Grudgekeeper 1.16.0).
-    local pick = last and def.picker and def.picker() or nil
+    -- the page's button, on the title's line
+    local heads, action = Headings(def), Action(def)
+    list.add:SetShown(action ~= nil)
+    if action then list.add:Set(action) end
+    -- the search box (Grudgekeeper 1.17.0) at the tabs' right end, short of Only mine or Rules, as wide as the tabs
+    -- leave room for; and the rows it finds, before the page's max and its sort
+    local find = list.search
+    local findRight = mineShown and list.mine.width + 14 or rules and (list.rules:GetWidth() or 0) + 22 or 12
+    local room = PAGE_W - findRight - (linksEnd + 14)
+    local findShown = last ~= nil and room >= SEARCH_MIN
+    find:SetShown(findShown)
+    if findShown then
+        if find.tab ~= tab then
+            find.tab = tab
+            find:SetText(searched[tab] or "")
+        end
+        find:SetWidth(math.min(SEARCH_W, room))
+        find:ClearAllPoints()
+        find:SetPoint("TOPRIGHT", list, "TOPRIGHT", -findRight, -(TAB_INK_Y - 2))
+        find:Paint()
+    end
+    local query = findShown and searched[tab] or nil
+    if query then
+        items = GK.SearchItems(items, query)
+        if #items == 0 then empty = ('No one here matches "%s".'):format(query) end
+    end
+    local all = #items                                 -- before the page's max (GK.SortItems)
+    if def.sortable then items, all = GK.SortItems(items, def) end
+    local chosen = not pinned and not versus and Chosen(items) or nil
+    -- the tail (the leaderboard's "resets in 1 day") at the tabs' right end, short of Only mine. Where the search box
+    -- stands there, or the tabs leave it no room (the game's font is wider than ours), in the bottom left, level with
+    -- the page count, where a picker would be; on a page with a picker or a foot line there, not at all. Not while a
+    -- search is typed: "the latest 25 of 31" is not true of rows found among all 31, and the page count says how many
+    -- it found.
+    local pick = def.picker and def.picker(listed) or nil
     local tailRight = mineShown and list.mine.width + 14 or 12
-    local tail = last and def.linksTail and def.linksTail() or ""
+    local tail = not query and last and def.linksTail and def.linksTail() or ""
     list.reset:ClearAllPoints()
     list.reset:SetText(tail)
-    if tail ~= "" and TextWidth(list.reset) > PAGE_W - tailRight - linksEnd - 8 then
+    if tail ~= "" and (findShown or TextWidth(list.reset) > PAGE_W - tailRight - linksEnd - 8) then
         local footed = #items > 0 and def.foot and def.foot() ~= nil
-        list.reset:SetText((pick or footed) and "" or (tail:gsub("^%-%s+r", "R")))
+        -- a line of its own, so a capital: "Resets in 1 day", "The latest 25 of 55"
+        list.reset:SetText((pick or footed) and "" or (tail:gsub("^%-%s+", ""):gsub("^%l", string.upper)))
         list.reset:SetPoint("LEFT", list, "BOTTOMLEFT", 12, 22)
     else
         list.reset:SetPoint("TOPRIGHT", list, "TOPRIGHT", -tailRight, -(TAB_INK_Y + 3))
@@ -3899,17 +4158,14 @@ Refresh = function()
     list.sub:SetWidth(last and 0 or (PAGE_W - 24 - (mineShown and list.mine.width + 10 or 0)))
     local subText = not last and def.sub and def.sub(items, all) or ""
     list.sub:SetText(subText)
-    local heads, action = Headings(def), Action(def)
-    list.add:SetShown(action ~= nil)
     list.underline:SetShown(#heads > 0)
     -- the foot's line: a page with no rows says it in its empty text
     local footText = #items > 0 and def.foot and def.foot() or nil
-    local top, perPage = ListFrame(def, last ~= nil or subText ~= "", footText ~= nil)
+    local top, perPage, footY = ListFrame(def, last ~= nil or subText ~= "", footText ~= nil, pick ~= nil)
     if list.top ~= top then
         list.top = top
         for i, row in ipairs(list.rows) do row:SetPoint("TOPLEFT", 4, -(top + (i - 1) * ROW_H)) end
     end
-    if action then list.add:Set(action) end
     list.nudge:SetShown(def.nudge ~= nil and def.nudge() and true or false)
     local sortKey = GK.SortKey(def)
     for i, b in ipairs(list.heads) do
@@ -3981,6 +4237,8 @@ Refresh = function()
     -- the foot's line, beside the pager when there is one
     list.foot:SetWidth(more and PAGE_W - 150 or PAGE_W - 24)
     list.foot:SetText(footText or "")
+    list.foot:ClearAllPoints()
+    list.foot:SetPoint("BOTTOMLEFT", 12, footY)
     -- the detail: the right-hand page, or the page turned
     local showDetail = not folded or turned
     list:SetShown(not folded or not turned)

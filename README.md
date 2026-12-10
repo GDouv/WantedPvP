@@ -37,6 +37,8 @@ CurseForge app does all of this by itself.
 - **The rules on one sheet** (Kill orders, Rules, or `/wpvp rules`), every number read from the rules themselves.
 - **Level check.** A player whose level can't be true, or whose score their kills could never make, is hidden by
   itself. Settings, Public channel, Hidden players (or `/wpvp hidden`) lists everyone you hid, to show them again.
+- **The whole leaderboard.** Everyone who scored is on it, a page at a time, with your own row kept in sight
+  (Grudgekeeper shows the top 100).
 - **Shame and Kudos notes are yours alone** unless you choose to share them.
 - **Its own volume.** One slider for every sound (Settings, Sound), and a play button beside each sound to hear it.
 - **Anti-spam.** 30 messages per sender per 10 seconds; `/wpvp ignore <name>` drops a player and what they shared.
@@ -44,7 +46,7 @@ CurseForge app does all of this by itself.
 
 ## Commands
 
-- `/wpvp`: open the ledger. `/wpvp options`: settings.
+- `/wpvp`: open the window. `/wpvp options`: settings. `/wpvp help`: every command.
 - `/wpvp channel`, `/wpvp channel <name>`, `/wpvp channel default`
 - `/wpvp ignore <name>`, `/wpvp unignore <name>`, `/wpvp ignored`
 - `/wpvp hide <name>`, `/wpvp unhide <name>`, `/wpvp hidden`
@@ -53,8 +55,9 @@ CurseForge app does all of this by itself.
 ## Code
 
 The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it. Grudgekeeper 1.15.0 is merged in
-as published, and 1.16.0 is imported as published on the `upstream` branch with its selected parts ported by hand
-(its public board is not taken: here everything is public already). The other commits are this project's, so every
+as published. 1.16.0, 1.16.1 and 1.17.0 are imported as published on the `upstream` branch, with their selected parts
+ported by hand (the public board and the top-100 leaderboard are not taken: here everything is public already, and
+the leaderboard shows everyone). The other commits are this project's, so every
 change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list, level check, old-version
 notice), the fair-play rules and refusals in `Core/Guild.lua`, `UI/Rules.lua` (the rules and the hidden players),
 `UI/Bounty.lua` (who put gold on a bounty), the data takeover in `Core/Core.lua`, and `_OldData/GrudgekeeperPublic`

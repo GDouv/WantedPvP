@@ -82,6 +82,7 @@ function WantedPvPMapPinMixin:OnMouseEnter()
     local pot = GK.Pot(o)
     GameTooltip:AddLine(pot > 0 and ("Bounty " .. GK.MoneyText(pot)) or "A kill order, no bounty", 1, 0.82, 0)
     GameTooltip:AddLine("Click: wanted poster", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Right-click: Wanted PvP settings", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -95,13 +96,20 @@ local function Poster(pin)
     if o then GK.ShowPoster({ key = o.n, guid = o.guid, c = o.c, r = o.r, l = o.l }) end
 end
 
+--- Right-click: our settings on the page with "Last seen on the map", its row lit (Grudgekeeper 1.17.0: nothing on
+--- the pins said whose they were or where they are switched off). The map hands us the right button too: the
+--- passthrough that would send it on to the map (zoom out) is the protected call our pin skips.
+local function Settings()
+    GK.OpenOptions("Nameplates & map", "mapPins")
+end
+
 -- The map calls one of these depending on its pin code; both do the same.
 function WantedPvPMapPinMixin:OnMouseClickAction(button)
-    if button == "LeftButton" then Poster(self) end
+    if button == "LeftButton" then Poster(self) elseif button == "RightButton" then Settings() end
 end
 
 function WantedPvPMapPinMixin:OnClick(button)
-    if button == "LeftButton" then Poster(self) end
+    if button == "LeftButton" then Poster(self) elseif button == "RightButton" then Settings() end
 end
 
 -- ---------------------------------------------------------------------------

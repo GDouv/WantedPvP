@@ -1,5 +1,17 @@
 # Changelog
 
+## Wanted PvP 2.5.0 (based on Grudgekeeper 1.17.0)
+
+Selected parts of Grudgekeeper 1.17.0 by vebjorn, ported by hand. Its top 100 on the leaderboards is left out: Wanted PvP's leaderboard still shows everyone, a page at a time.
+- **Pet kills.** When your pet lands the killing blow on an enemy player, it now counts as your kill, not an assist. The game never names a pet's blow, so Wanted PvP watches the game's own count of your killing blows. If it goes up in the second they die, with nothing else to explain it (no kill of your own, no XP line, no other enemy dead then), and your pet was on them or the fight had no mob in it, the assist becomes a kill. Still getting an assist when your pet finishes someone? `/wpvp debug` says why on its "last assist" line.
+- **Search box.** Lists with tabs (Kill orders, Leaderboard, Grudges, Karma, News) have a search box at the right end of their tabs. Type part of a name to see only the players who match. Esc or the cross shows the whole list again, and closing the window empties it.
+- **Sort box.** Kill orders and the Death Note have a Sort box in the bottom left. Kill orders sort by most gold (as before) or newest, the Death Note by name, last fought, or score. On the Death Note, whoever was seen lately stays first. The choice is kept for each page.
+- **Easier-to-read Shame and Kudos cards.** The top of a player's card shows how many players put them on the list, their votes and the latest word. Each note gets its own row with its tag's icon (or the list's seal), who wrote it, when, and its votes. Kudos are written in a darker green that reads on the parchment.
+- **Map pins.** Right-click a skull on the map to open the setting that turns them off (Settings, Nameplates & map, with its row lit). The tooltip says so.
+- **Theme.** Ledger skin in Settings, Appearance is now called Theme. Buttons and tips that said "the ledger" now say Wanted PvP.
+- **Shorter help.** A /wpvp command that doesn't exist gets one line of help instead of some twenty, and `/wpvp help` still lists them all. `/wpvp news` no longer prints the notes' commands after the patch notes.
+- Grudgekeeper 1.17.0's "why they're hidden" has been in Wanted PvP since 2.4.0. Manage hidden players already says, for each player, whether you ignored them, hid their kill orders, or the level check hid them, and why. The channel lock reasons are for Grudgekeeper's own public board.
+
 ## Wanted PvP 2.4.1 (based on Grudgekeeper 1.16.1)
 
 - **Double deaths.** One death to an enemy player could count as two: when the game sent "you died" a second time with no new death recap, the last recap was read again, and its enemy got a second death - on your record, on theirs, and in the news of the whole side. A death recap now counts once, even after a /reload while dead (Grudgekeeper 1.16.1's fix, vBaustad/Grudgekeeper#62).

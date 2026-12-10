@@ -1791,7 +1791,14 @@ function GK.SetMinimapShown(on)
     if on then dbicon:Show("Wanted PvP") else dbicon:Hide("Wanted PvP") end
 end
 
-local function Help()
+--- A command it doesn't know: one line with what a player needs, as Grudgekeeper 1.17.0 does (a mistyped command
+--- printed some twenty lines). /wpvp help still prints them all.
+local function Help(all)
+    if not all then
+        print(TAG .. " v" .. GK.addonVersion .. ": /wpvp opens the window. Also /wpvp post, /wpvp notes, /wpvp options, "
+            .. "/wpvp rules and /wpvp news. Every command: /wpvp help")
+        return
+    end
     print(TAG .. " v" .. GK.addonVersion .. " commands:")
     print("  /wpvp  - open the window: kill orders, the leaderboard, your Death Note, grudges")
     print("  /wpvp post  - write a kill order on your target (no enemy targeted: it asks who)")
@@ -1804,6 +1811,7 @@ local function Help()
     print("  /wpvp options  - open the settings")
     print("  /wpvp guild  - track an enemy guild by its name (your own choice, not shared)")
     print("  /wpvp renamed <old name>  - this character was renamed: bring its old record and grudges over")
+    if GK.NotesHelp then GK.NotesHelp() end
     if GK.PublicHelp then GK.PublicHelp() end
 end
 
@@ -1814,6 +1822,8 @@ SlashCmdList.WANTEDPVP = function(msg)
     local cmd = strtrim((msg or ""):lower())
     if cmd == "" then
         GK.ToggleWindow()
+    elseif cmd == "help" or cmd == "?" then
+        Help(true)
     elseif cmd == "orders" or cmd == "hitlist" then
         GK.OpenWindow(1)
     elseif cmd == "board" or cmd == "leaderboard" then
@@ -1940,21 +1950,25 @@ GK.TITLE_FONT, GK.TEXT_FONT = "Fonts\\MORPHEUS.ttf", "Fonts\\FRIZQT__.TTF"
 GK.BUTTON = "SharedButtonTemplate"
 GK.LOOKS = {
     -- faded: 0.35/0.25/0.15 read too light on the toned parchment in a list (2026-11-06)
-    parchment = { ink = { 0.2, 0.12, 0.05 }, faded = { 0.29, 0.2, 0.11 }, blood = { 0.47, 0.06, 0.04 },
+    -- green: Kudos on the note card (NotesUI.lua). The old light green (4dff66) could hardly be read on the
+    -- parchment; this one reads as well as blood does (Grudgekeeper 1.17.0)
+    parchment = { ink = { 0.2, 0.12, 0.05 }, faded = { 0.29, 0.2, 0.11 }, blood = { 0.47, 0.06, 0.04 }, green = { 0.09, 0.26, 0.06 },
         title = GK.TITLE_FONT, titleScale = 1, shadow = false, wash = { 0.6, 0.12, 0.05 },
         stripe = { 0.35, 0.2, 0.05, 0.07 }, rule = { 0.42, 0.33, 0.22, 0.6 } },
-    classic = { ink = { 1, 1, 1 }, faded = { 0.66, 0.66, 0.66 }, blood = { 1, 0.82, 0 },
+    classic = { ink = { 1, 1, 1 }, faded = { 0.66, 0.66, 0.66 }, blood = { 1, 0.82, 0 }, green = { 0.3, 1, 0.4 },
         title = GK.TEXT_FONT, titleScale = 0.85, shadow = true, wash = { 1, 0.82, 0 },
         stripe = { 1, 1, 1, 0.035 }, rule = { 0.62, 0.52, 0.32, 0.55 } },
 }
 GK.LOOK = GK.LOOKS.parchment
 GK.INK, GK.FADED, GK.BLOOD = { 0.2, 0.12, 0.05 }, { 0.29, 0.2, 0.11 }, { 0.47, 0.06, 0.04 }
+GK.GREEN = { 0.09, 0.26, 0.06 }
 
 --- Put a skin's colours in place, without drawing anything again (at login, before any window is built).
 function GK.UseLook(name)
     GK.LOOK = GK.LOOKS[name] or GK.LOOKS.parchment
     for i = 1, 3 do
         GK.INK[i], GK.FADED[i], GK.BLOOD[i] = GK.LOOK.ink[i], GK.LOOK.faded[i], GK.LOOK.blood[i]
+        GK.GREEN[i] = GK.LOOK.green[i]
     end
 end
 
