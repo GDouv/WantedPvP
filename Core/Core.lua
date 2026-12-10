@@ -1712,19 +1712,13 @@ function GK.SetMinimapShown(on)
     if on then dbicon:Show("Grudgekeeper") else dbicon:Hide("Grudgekeeper") end
 end
 
+--- A command it doesn't know: one line with what a player needs. Eighteen lines with the notes' six, the samples,
+--- the officers' and a renamed character's ("trim ned hvor mye vi sender i chat om man skriver feil command? mange
+--- av de commandsa vi ikke trenger at vanlige brukere ser også", the owner, 2026-12-10). They all still work; the
+--- README has them.
 local function Help()
-    print(TAG .. " v" .. GK.addonVersion .. " commands:")
-    print("  /grudge  - open the window: kill orders, the leaderboard, your Death Note, grudges")
-    print("  /grudge post  - write a kill order on your target (no enemy targeted: it asks who)")
-    print("  /grudge letters  - read your letters")
-    print("  /grudge test  - four sample letters, to see what they look like")
-    print("  /grudge news  - the patch notes of this version (or of one before it: /grudge news 1.15.0)")
-    print("  /grudge arrange  - put the letter icon, the splash and the toasts where you want them")
-    print("  /grudge spree  - show a sample spree splash and toast (or: spree fulfilled, spree tormentor, spree revenge, spree grudge)")
-    print("  /grudge rank  - show a sample new-title splash and toast (or: rank nemesis, rank all)")
-    print("  /grudge options  - open the settings")
-    print("  /grudge guild  - officers: track an enemy guild by its name")
-    print("  /grudge renamed <old name>  - this character was renamed: bring its old record and grudges over")
+    print(TAG .. " v" .. GK.addonVersion .. ": /grudge opens the window. Also /grudge post, /grudge notes, /grudge "
+        .. "options and /grudge news.")
 end
 
 SLASH_GRUDGEKEEPER1 = "/grudge"
@@ -1863,21 +1857,25 @@ GK.TITLE_FONT, GK.TEXT_FONT = "Fonts\\MORPHEUS.ttf", "Fonts\\FRIZQT__.TTF"
 GK.BUTTON = "SharedButtonTemplate"
 GK.LOOKS = {
     -- faded: 0.35/0.25/0.15 read too light on the toned parchment in a list (2026-11-06)
-    parchment = { ink = { 0.2, 0.12, 0.05 }, faded = { 0.29, 0.2, 0.11 }, blood = { 0.47, 0.06, 0.04 },
+    -- green: Kudos on the note card (NotesUI.lua). The old light green (4dff66) read at 1.3 against the parchment's
+    -- lightness (0.37, from ink's 6.3 there); this one at 4.6, as blood does (2026-12-07)
+    parchment = { ink = { 0.2, 0.12, 0.05 }, faded = { 0.29, 0.2, 0.11 }, blood = { 0.47, 0.06, 0.04 }, green = { 0.09, 0.26, 0.06 },
         title = GK.TITLE_FONT, titleScale = 1, shadow = false, wash = { 0.6, 0.12, 0.05 },
         stripe = { 0.35, 0.2, 0.05, 0.07 }, rule = { 0.42, 0.33, 0.22, 0.6 } },
-    classic = { ink = { 1, 1, 1 }, faded = { 0.66, 0.66, 0.66 }, blood = { 1, 0.82, 0 },
+    classic = { ink = { 1, 1, 1 }, faded = { 0.66, 0.66, 0.66 }, blood = { 1, 0.82, 0 }, green = { 0.3, 1, 0.4 },
         title = GK.TEXT_FONT, titleScale = 0.85, shadow = true, wash = { 1, 0.82, 0 },
         stripe = { 1, 1, 1, 0.035 }, rule = { 0.62, 0.52, 0.32, 0.55 } },
 }
 GK.LOOK = GK.LOOKS.parchment
 GK.INK, GK.FADED, GK.BLOOD = { 0.2, 0.12, 0.05 }, { 0.29, 0.2, 0.11 }, { 0.47, 0.06, 0.04 }
+GK.GREEN = { 0.09, 0.26, 0.06 }
 
 --- Put a skin's colours in place, without drawing anything again (at login, before any window is built).
 function GK.UseLook(name)
     GK.LOOK = GK.LOOKS[name] or GK.LOOKS.parchment
     for i = 1, 3 do
         GK.INK[i], GK.FADED[i], GK.BLOOD[i] = GK.LOOK.ink[i], GK.LOOK.faded[i], GK.LOOK.blood[i]
+        GK.GREEN[i] = GK.LOOK.green[i]
     end
 end
 
