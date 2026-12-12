@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.1
+
+- **Pet kills on your target.** When your pet lands the killing blow on the enemy you have targeted, it now counts as your kill and completes any kill order on them. Before, it could still count as an assist, with no bounty.
+- **Raid markers in dungeons.** Right-clicking a mob to set a raid marker no longer fails in dungeons. Grudgekeeper now adds nothing to the right-click menu in dungeons, raids and battlegrounds.
+- **Wanted posters.** Kill order posters now show the game's own character models instead of painted faces. Your target appears as they are, in their own gear, and anyone else as one of their race.
+
 ## 1.17.0
 
 - **Pet kills.** When your pet lands the killing blow on an enemy player, it now counts as your kill, not an assist. Apologies for the slow fix, it was hard figuring this one out. Still getting an assist when your pet finishes someone? Tell us on CurseForge.
