@@ -557,7 +557,8 @@ function GK.SettingsChapters()
             Pair(Check("menuGuild", "Track their guild", "Put it on your own watch."),
                 Check("menuNotes", "Their notes", "When someone has written about them.")),
             Ruled(),
-            Note("A line that is off is left out of the menu. With every line off, Wanted PvP adds nothing to it."),
+            Note("A line that is off is left out of the menu. Nothing is added in dungeons, raids and battlegrounds, "
+                .. "so the game's raid markers keep working."),
           } },
         { group = "GENERAL", name = "Buttons & tabs", title = "Buttons & tabs",
           intro = "Where Wanted PvP shows up in the game's own windows.",

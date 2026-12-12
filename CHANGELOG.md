@@ -1,5 +1,12 @@
 # Changelog
 
+## Wanted PvP 2.5.1 (based on Grudgekeeper 1.17.1)
+
+- **Pet kills on your target.** When your pet lands the killing blow on the enemy you have targeted, it now counts as your kill and fulfils any kill order on them. Before, it could still count as an assist, with no bounty: the game tells of your target's death twice in the same moment, and the second check undid the first one's kill (Grudgekeeper 1.17.1).
+- **Raid markers in dungeons.** Right-clicking a mob to set a raid marker no longer fails in dungeons. Wanted PvP now adds nothing to the right-click menu in dungeons, raids and battlegrounds, where a line of ours broke the game's own menu.
+- **Wanted posters.** Kill order posters now show the game's own character models instead of painted faces. Your target appears as they are, in their own gear; anyone else as one of their race, the same one for the same name every time. The fulfilled poster shows that model's portrait. The painted faces are no longer in the download.
+- `/wpvp test` puts three sample letters in your pile: the update letter is never drawn as a letter, so its sample showed one nobody gets.
+
 ## Wanted PvP 2.5.0 (based on Grudgekeeper 1.17.0)
 
 Selected parts of Grudgekeeper 1.17.0 by vebjorn, ported by hand. Its top 100 on the leaderboards is left out: Wanted PvP's leaderboard still shows everyone, a page at a time.

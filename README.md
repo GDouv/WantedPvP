@@ -55,7 +55,7 @@ CurseForge app does all of this by itself.
 ## Code
 
 The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it. Grudgekeeper 1.15.0 is merged in
-as published. 1.16.0, 1.16.1 and 1.17.0 are imported as published on the `upstream` branch, with their selected parts
+as published. 1.16.0, 1.16.1, 1.17.0 and 1.17.1 are imported as published on the `upstream` branch, with their selected parts
 ported by hand (the public board and the top-100 leaderboard are not taken: here everything is public already, and
 the leaderboard shows everyone). The other commits are this project's, so every
 change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list, level check, old-version
