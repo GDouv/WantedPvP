@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.2
+
+- **Right-click menu.** Grudgekeeper no longer adds anything to the menu on your own portrait.
+- **Unpaid bounties.** If you leave a public bounty unpaid for 3 days after the claim, you can't post orders or add gold until you pay it or say you won't. Paying means sending the gold by mail or trade. Marking it as paid isn't enough.
+
 ## 1.17.1
 
 - **Pet kills on your target.** When your pet lands the killing blow on the enemy you have targeted, it now counts as your kill and completes any kill order on them. Before, it could still count as an assist, with no bounty.
