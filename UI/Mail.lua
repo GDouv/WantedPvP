@@ -48,7 +48,8 @@ function GK.GaveMoney(to, copper)
     copper = math.floor(tonumber(copper) or 0)
     if type(to) ~= "string" or to == "" or copper <= 0 then return end
     local debts = {}
-    for _, e in ipairs(GK.Owed(true)) do                  -- a bounty we said we won't pay, paid after all, too
+    -- a bounty we said we won't pay, paid after all, and one we only marked paid (Grudgekeeper 1.17.2), too
+    for _, e in ipairs(GK.Owed(true, true)) do
         if Same(e.to, to) then debts[#debts + 1] = e end
     end
     if #debts == 0 then return end
@@ -59,7 +60,7 @@ function GK.GaveMoney(to, copper)
     while debts[i] and have >= debts[i].share do
         local e = debts[i]
         have = have - e.share
-        GK.PayShare(e.o, e.to)
+        GK.PayShare(e.o, e.to, "s")              -- our gold, seen going: it lifts the unpaid lock (GK.Unpaid)
         -- Money handled for you: the one kind of news that goes in chat.
         print(("%s: bounty paid - %s to %s for %s."):format(GK.TAG, GK.MoneyText(e.share), GK.Show(key),
             GK.Show(e.o.n)))
@@ -128,10 +129,20 @@ local function Row(i)
     b.what:SetWordWrap(false)
     b.paid = GK.FrameButton(b, "Paid", 54, function() if b.entry then GK.PayShare(b.entry.o, b.entry.to) end end)
     b.paid:SetPoint("RIGHT", 0, 0)
+    if b.paid.SetMotionScriptsWhileDisabled then b.paid:SetMotionScriptsWhileDisabled(true) end   -- Marked's tooltip
     b.paid:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Paid another way")
-        GameTooltip:AddLine("Mark it paid. Money you mail or trade them is marked by itself.", 1, 1, 1, true)
+        if b.entry and b.entry.marked then
+            -- marked by hand, no gold seen going (Grudgekeeper 1.17.2)
+            GameTooltip:AddLine("Marked as paid")
+            GameTooltip:AddLine("You marked it paid, but this character never sent them gold. Until you mail or trade "
+                .. "it, or they say it came, it counts as unpaid.", 1, 1, 1, true)
+        else
+            GameTooltip:AddLine("Paid another way")
+            GameTooltip:AddLine("Mark it paid. Money you mail or trade them is marked by itself.", 1, 1, 1, true)
+            GameTooltip:AddLine("Marked this way, it still counts as unpaid until you send the gold or they say it came.",
+                1, 1, 1, true)
+        end
         GameTooltip:Show()
     end)
     b.paid:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -183,7 +194,7 @@ end
 local function Update()
     local atMail = MailFrame and MailFrame:IsShown()      -- the game's own window: the card beside it, Fill in at work
     local open = mailOpen or atMail or preview
-    local owed = open and GK.Owed() or {}
+    local owed = open and GK.Owed(false, true) or {}     -- one only marked paid too: still unpaid (GK.Unpaid)
     if #owed == 0 then
         if card then
             card.updating = true
@@ -211,6 +222,8 @@ local function Update()
         local left = credit > 0 and (" (%s still)"):format(GK.Coins(e.share - credit, 11)) or ""
         b.what:SetText(("%s%s for %s"):format(GK.Coins(e.share, 11), left, GK.Show(e.o.n)))
         b.fill:SetEnabled(atMail and true or false)
+        b.paid:SetText(e.marked and "Marked" or "Paid")
+        b.paid:SetEnabled(not e.marked)
         b:Show()
     end
     for i = n + 1, #card.rows do card.rows[i]:Hide() end

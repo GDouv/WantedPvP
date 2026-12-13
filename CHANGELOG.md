@@ -1,5 +1,11 @@
 # Changelog
 
+## Wanted PvP 2.5.2 (based on Grudgekeeper 1.17.2)
+
+- **Right-click menu.** Wanted PvP no longer adds anything to the menu on your own portrait.
+- **Unpaid bounties.** Owe a bounty for 3 days after the kill without paying or answering it, and you can't post kill orders or add gold until you do. Paying means sending the gold by mail or trade from the character that owes it: Wanted PvP sees it go and marks it paid by itself. Marking it as paid by hand isn't enough any more, and every player's Wanted PvP holds it the same way. Paid from another character? The hunter can say "I was paid" on the order's card, and that lifts it too. Gold you send after marking it still counts. The order's card, its letter and the mailbox card say which bounties you only marked.
+- "I won't pay" still answers a bounty, as before: it counts on your record and the hunter's instead.
+
 ## Wanted PvP 2.5.1 (based on Grudgekeeper 1.17.1)
 
 - **Pet kills on your target.** When your pet lands the killing blow on the enemy you have targeted, it now counts as your kill and fulfils any kill order on them. Before, it could still count as an assist, with no bounty: the game tells of your target's death twice in the same moment, and the second check undid the first one's kill (Grudgekeeper 1.17.1).

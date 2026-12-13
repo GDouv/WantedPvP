@@ -28,7 +28,9 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
   celles qui enfreignent ces règles. Masquer les kill orders sur un joueur : clic droit, ou `/wpvp hide <nom>`.
 - **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit, partagée avec les membres de son groupe présents (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
 - **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment. Une
-  prime due depuis trois jours bloque tes nouvelles kill orders tant qu'elle n'est ni payée ni contestée. Tu ne crois
+  prime due depuis trois jours bloque tes nouvelles kill orders et tes ajouts d'or tant qu'elle n'est ni payée ni
+  contestée. Payée veut dire : l'or est parti par courrier ou par échange depuis le personnage qui la doit, ou le
+  chasseur a dit l'avoir reçu. La marquer comme payée ne suffit pas. Tu ne crois
   pas à un kill ? « I won't pay » sur sa fiche : ça compte sur ton historique et sur celui du chasseur, et refuser plus
   de la moitié de tes primes sur 7 jours (au moins 3) bloque un temps tes kill orders et tes ajouts d'or.
 - **Les règles sur une seule fiche** (Kill orders, Rules, ou `/wpvp rules`).

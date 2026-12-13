@@ -639,6 +639,10 @@ end
 -- their part straight, so nobody lays out for anyone; what doesn't divide goes to the killing blow. A
 -- payment is kept per payer and hunter (o.paidTo), and said per hunter with Y. An older client knows only
 -- the whole: a backer's o.paid, the poster's state "p" - both still mean everything is paid.
+-- Since 2.5.2 (Grudgekeeper 1.17.2) Y says how, in its sixth field: s when the payer's client saw the gold go by mail
+-- or in a trade, m when they marked it paid by hand (o.byHand). Nothing, from an older client, reads as s. A part
+-- marked by hand counts as paid everywhere but the unpaid lock (GK.Unpaid), which only gold sent, or the hunter's
+-- "I was paid", lifts.
 -- ---------------------------------------------------------------------------
 -- ---------------------------------------------------------------------------
 -- Wanted PvP: bounties for more than one kill
@@ -920,6 +924,28 @@ local function MarkPaidTo(o, payer, hunter)
     SaidPaid(o, payer)
 end
 
+--- Whether a payer marked a hunter's part paid by hand, with no gold their client saw go (Y m; Grudgekeeper 1.17.2).
+function GK.HandPaid(o, payer, hunter)
+    return o.byHand ~= nil and o.byHand[payer] ~= nil and o.byHand[payer][hunter] == true
+end
+
+--- Keep how a part was paid: by hand (on), or with gold seen going (off). True when it changed. In Pub: Lua's
+--- 200 locals.
+function Pub.SetHand(o, payer, hunter, on)
+    if on then
+        if GK.HandPaid(o, payer, hunter) then return false end
+        o.byHand = o.byHand or {}
+        o.byHand[payer] = o.byHand[payer] or {}
+        o.byHand[payer][hunter] = true
+        return true
+    end
+    if not GK.HandPaid(o, payer, hunter) then return false end
+    o.byHand[payer][hunter] = nil
+    if next(o.byHand[payer]) == nil then o.byHand[payer] = nil end
+    if next(o.byHand) == nil then o.byHand = nil end
+    return true
+end
+
 -- ---------------------------------------------------------------------------
 -- The hunter's word (#18): what came to a hunter from each who owes them, r received or n not received (I). Y is
 -- the payer's word about themselves, and only the two of them saw the money, so every client decides from both:
@@ -980,16 +1006,22 @@ end
 --- What I owe for orders others got: my reward on orders I posted and my share on orders I backed, a
 --- part to each hunter but me. { { o = order, share = copper, to = hunter } }, the oldest first. A part I said I
 --- won't pay is left out (GK.RefusePay), unless withRefused: money given to that hunter still settles it (Mail.lua).
-function GK.Owed(withRefused)
+--- A part I only marked paid by hand comes too when withMarked, with marked = true, until the hunter says it came:
+--- it still counts as unpaid for the lock (GK.Unpaid), and gold sent after settles it (Grudgekeeper 1.17.2).
+function GK.Owed(withRefused, withMarked)
     local me, list = LIB.Me(), {}
     for _, o in pairs(GK.Store().orders) do
         if o.doneBy and (o.state == "d" or o.state == "p") then
             local function Owe(amount)
                 if amount <= 0 then return end
                 for _, h in ipairs(GK.Hunters(o)) do
-                    if h ~= me and not GK.IsPaid(o, me, h) and (withRefused or not GK.Refused(o, me, h)) then
+                    local marked = withMarked and h ~= me and GK.HandPaid(o, me, h) and GK.GotWord(o, me, h) ~= "r"
+                    if h ~= me and (marked or not GK.IsPaid(o, me, h)) and (withRefused or not GK.Refused(o, me, h)) then
                         local part = GK.Part(o, amount, h)
-                        if part > 0 then list[#list + 1] = { o = o, share = part, to = h, refused = GK.Refused(o, me, h) } end
+                        if part > 0 then
+                            list[#list + 1] = { o = o, share = part, to = h, refused = GK.Refused(o, me, h),
+                                marked = marked or nil }
+                        end
                     end
                 end
             end
@@ -1032,26 +1064,40 @@ function GK.OwedToMe()
 end
 
 --- A payer's parts that lock them: owed past OWED_LOCK with no Y from them and no "received" from the hunter.
---- Only what this client heard: an order it never heard got locks nobody. { { o, share, to } }, empty when free.
+--- Only what this client heard: an order it never heard got locks nobody. { { o, share, to, marked } }, empty
+--- when free. Since 2.5.2 (Grudgekeeper 1.17.2: "Marking it as paid isn't enough") a part only marked paid by hand
+--- locks too, marked = true, on a paid order as well: gold their client saw go lifts it, and so does the hunter's
+--- "I was paid", which Grudgekeeper doesn't have (a payment from another character is seen only by the hunter).
 function GK.Unpaid(payer, now)
     now = now or time()
     local list = {}
     for _, o in pairs(GK.Store().orders) do
-        if o.state == "d" and o.doneBy and now - (o.doneAt or now) > OWED_LOCK then
+        if (o.state == "d" or o.state == "p") and o.doneBy and now - (o.doneAt or now) > OWED_LOCK then
             local given = Given(o, payer)
             if given > 0 then
                 for _, h in ipairs(GK.Hunters(o)) do
                     local part = h ~= payer and GK.Part(o, given, h) or 0
+                    local hand = part > 0 and GK.HandPaid(o, payer, h)
                     -- a refusal is an answer (Wanted PvP, Grudgekeeper 1.16.0): counted on the record, never locked
-                    if part > 0 and not GK.IsPaid(o, payer, h) and GK.GotWord(o, payer, h) ~= "r"
+                    if part > 0 and (hand or not GK.IsPaid(o, payer, h)) and GK.GotWord(o, payer, h) ~= "r"
                         and not GK.Refused(o, payer, h) then
-                        list[#list + 1] = { o = o, share = part, to = h }
+                        list[#list + 1] = { o = o, share = part, to = h, marked = hand or nil }
                     end
                 end
             end
         end
     end
     return list
+end
+
+--- Why a part of ours GK.Unpaid holds stops us, in a player's words: posting an order, or adding gold.
+function Pub.OwedWhy(e)
+    if e.marked then
+        return ("You marked your bounty to %s as paid, but this character never sent them gold: mail or trade it.")
+            :format(GK.Show(e.to))
+    end
+    return ("You owe %s %s for the kill order on %s - pay it by mail or in a trade first."):format(
+        GK.Show(e.to), GK.MoneyText(e.share), GK.Show(e.o.n))
 end
 
 --- Say, as a hunter of o, what came from one who owes me: "r" received or "n" not received.
@@ -1244,16 +1290,23 @@ function GK.InboxRead(waiting, now)
 end
 
 --- My part of a fulfilled order is paid: to one hunter (to), or to every hunter. Each said with Y; all paid,
---- the whole is marked as every client knows it - the poster's order "p", a backer's o.paid.
-function GK.PayShare(o, to)
+--- the whole is marked as every client knows it - the poster's order "p", a backer's o.paid. how "s": our client saw
+--- the gold go, by mail or in a trade (GK.GaveMoney); anything else is marked by hand, which lifts no unpaid lock
+--- (GK.Unpaid, Grudgekeeper 1.17.2). Gold sent after a mark by hand still counts, and says so.
+function GK.PayShare(o, to, how)
     local me = LIB.Me()
     if Given(o, me) <= 0 or not o.doneBy then return end
+    local sent = how == "s"
     for _, h in ipairs(to and { to } or GK.Hunters(o)) do
         if h ~= me and not GK.IsPaid(o, me, h) then
             MarkPaidTo(o, me, h)
-            Send(Msg("Y", PROTO, o.by, o.id, h))
+            Pub.SetHand(o, me, h, not sent)
+            Send(Msg("Y", PROTO, o.by, o.id, h, sent and "s" or "m"))
             -- paid after all: the refusal is taken back, for everyone (Y does it on theirs, X on older ones of ours)
             if Pub.SetRefused(o, me, h, false) then Send(Msg("X", PROTO, o.by, o.id, h, 0)) end
+        elseif h ~= me and sent and Pub.SetHand(o, me, h, false) then
+            -- marked by hand before, and the gold went now: said again, so every client lifts the lock
+            Send(Msg("Y", PROTO, o.by, o.id, h, "s"))
         end
     end
     if AllPaid(o, me) then
@@ -1285,6 +1338,11 @@ function GK.Contribute(o, copper)
     if copper > (o.pot[me] or 0) and GK.RefuseLocked(me) then
         local _, refused, owed = GK.RefuseLocked(me)
         return nil, ("You refused to pay %d of %d bounties this past week: no new gold for now."):format(refused, owed)
+    end
+    -- a bounty owed past three days with no answer, or only marked paid: no new gold either (Grudgekeeper 1.17.2)
+    if copper > (o.pot[me] or 0) then
+        local unpaid = GK.Unpaid(me)
+        if #unpaid > 0 then return nil, Pub.OwedWhy(unpaid[1]) end
     end
     if copper == 0 and o.pot[me] then TookOut(o, me) end
     o.pot[me] = copper > 0 and copper or nil
@@ -1631,11 +1689,7 @@ function GK.PostOrder(t, reward, note, auto, kills)
     end
     -- owed past three days with no word of paying: every client drops a new order of ours, so we don't send one (#18)
     local owed = GK.Unpaid(me, now)
-    if #owed > 0 then
-        local e = owed[1]
-        return nil, ("You owe %s %s for the kill order on %s - pay it by mail or in a trade first."):format(
-            GK.Show(e.to), GK.MoneyText(e.share), GK.Show(e.o.n))
-    end
+    if #owed > 0 then return nil, Pub.OwedWhy(owed[1]) end
     -- Public: the guards (above)
     local theirs = GK.OthersOrderOn(t.key, t.guid, me)
     if theirs then
@@ -3142,6 +3196,8 @@ local function OnPot(sender, f)
     if copper == 0 then TookOut(o, sender) end          -- also of a share we never heard of: a P may bring it yet
     if not o.pot[sender] and Count(o.pot) >= MAX_BACKERS then return end
     if copper > (o.pot[sender] or 0) and GK.RefuseLocked(sender) then return end      -- the refusal lock
+    -- and the unpaid lock, as on their own client (GK.Contribute; Grudgekeeper 1.17.2)
+    if copper > (o.pot[sender] or 0) and #GK.Unpaid(sender) > 0 then return end
     heard["t:" .. o.key .. ":" .. sender] = GetTime()
     local was = o.pot[sender]
     o.pot[sender] = copper > 0 and copper or nil
@@ -3171,7 +3227,9 @@ local function OnRelayedPot(sender, f)
 end
 
 --- Y: the sender paid a hunter their part (the hunter named), or - from an older client - a backer paid it
---- all. Only the payer's own payments, and only to someone who got the target.
+--- all. Only the payer's own payments, and only to someone who got the target. The sixth field says how (2.5.2):
+--- m marked by hand, s or nothing with gold the payer's client saw go (Pub.SetHand). The whole, unnamed, never
+--- says how, and leaves it as it was.
 local function OnSharePaid(sender, f)
     local o = OrderNamed(GK.Clean(f[3], 64), Int(f[4], 1, 2 ^ 31))
     if not (o and o.doneBy) then return end
@@ -3181,8 +3239,15 @@ local function OnSharePaid(sender, f)
     if named then
         local hunter = GuildieKey(GK.Clean(f[5], 64))
         local part = hunter and GK.Part(o, given, hunter) or 0
-        if part <= 0 or GK.IsPaid(o, sender, hunter) then return end
+        if part <= 0 then return end
+        local hand = f[6] == "m"
+        if GK.IsPaid(o, sender, hunter) then
+            -- said again, or the gold went after a mark by hand: only how it was paid can change
+            if Pub.SetHand(o, sender, hunter, hand) then GK.Changed() end
+            return
+        end
         MarkPaidTo(o, sender, hunter)
+        Pub.SetHand(o, sender, hunter, hand)
         Pub.SetRefused(o, sender, hunter, false)       -- paid after all: no refusal any more
         if sender ~= o.by and AllPaid(o, sender) then
             o.paid = o.paid or {}
@@ -3566,7 +3631,13 @@ local function SayOwn(atLogin)
             -- as the poster's state
             if (mine or o.by == me) and not (o.paid and o.paid[me]) and not (o.by == me and o.state == "p") then
                 for h in pairs(o.paidTo and o.paidTo[me] or {}) do
-                    Paced(function() return Msg("Y", PROTO, o.by, o.id, h) end)
+                    Paced(function() return Msg("Y", PROTO, o.by, o.id, h, GK.HandPaid(o, me, h) and "m" or "s") end)
+                end
+            else
+                -- all paid, but a part only marked by hand is said again as such (2.5.2): a guildie who was away
+                -- when we marked it holds the unpaid lock as we do
+                for h in pairs(o.byHand and o.byHand[me] or {}) do
+                    Paced(function() return GK.HandPaid(o, me, h) and Msg("Y", PROTO, o.by, o.id, h, "m") or nil end)
                 end
             end
             -- what came to us from each who owes us, as a hunter: said again like a Y, so a guildie who was away

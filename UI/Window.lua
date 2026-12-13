@@ -1435,20 +1435,28 @@ local function DetailCard(spec)
         if o.auto then poster = (byMe and "Your" or (poster .. "'s")) .. " death" end
         rows[#rows + 1] = { "Posted by", ("%s, %s"):format(poster, GK.Ago(o.t)) }
         if o.note and o.note ~= "" then rows[#rows + 1] = { "Why", o.note } end
-        -- what we owe on it: a part to each hunter, the bounty shared (GK.Owed)
-        local owe = {}
-        for _, e in ipairs(GK.Owed()) do
-            if e.o == o then owe[#owe + 1] = ("%s %s"):format(GK.Show(e.to), GK.MoneyText(e.share)) end
+        -- what we owe on it: a part to each hunter, the bounty shared (GK.Owed), and what we only marked paid
+        local owe, marked = {}, {}
+        for _, e in ipairs(GK.Owed(false, true)) do
+            if e.o == o then
+                local t = e.marked and marked or owe
+                t[#t + 1] = ("%s %s"):format(GK.Show(e.to), GK.MoneyText(e.share))
+            end
         end
+        local function List(t) return #t == 1 and t[1] or (table.concat(t, ", ", 1, #t - 1) .. " and " .. t[#t]) end
         local oweRow
         local buttons = {}
         if #owe > 0 then
-            oweRow = { "You owe", ("%s - mail or trade it, and it is marked paid."):format(#owe == 1 and owe[1]
-                or (table.concat(owe, ", ", 1, #owe - 1) .. " and " .. owe[#owe])) }
+            oweRow = { "You owe", ("%s - mail or trade it, and it is marked paid."):format(List(owe)) }
             rows[2] = oweRow
             buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
             -- Wanted PvP: a payer who doesn't believe the kill says so (Grudgekeeper 1.16.0's refusal, GK.RefusePay)
             buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }
+        elseif #marked > 0 then
+            -- marked paid by hand, no gold seen going: it still stops posting and adding gold (Grudgekeeper 1.17.2)
+            oweRow = { "You owe", ("%s. You marked it paid, but this character never sent them gold: mail or trade it.")
+                :format(List(marked)) }
+            rows[2] = oweRow
         elseif GK.IRefused and GK.IRefused(o) then
             oweRow = { "You refused", "to pay this bounty. Paying it after all takes that back." }
             rows[2] = oweRow

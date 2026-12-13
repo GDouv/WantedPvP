@@ -45,8 +45,10 @@ function GK.RulesParts()
                 .. "sends gold for you: mail or trade them, and it is marked paid by itself." },
             { "Your record", "An order's card shows how its poster has paid bounties lately, and Details shows "
                 .. "everyone who put gold on it." },
-            { "Unpaid bounties", ("If you owe a bounty for %s and haven't paid or answered it, you can't post new kill "
-                .. "orders until you do."):format(Days(R.owedLock or 3 * GK.DAY)) },
+            { "Unpaid bounties", ("If you owe a bounty for %s and haven't paid or answered it, you can't post kill "
+                .. "orders or add gold until you do. Paying means sending the gold by mail or trade from the character "
+                .. "that owes it, or the hunter saying it came. Marking it as paid isn't enough.")
+                :format(Days(R.owedLock or 3 * GK.DAY)) },
             { "I won't pay", "Don't believe a kill? Say so on the order's card. It answers the debt, and it counts on "
                 .. "your record and on the hunter's." },
             { "Refusing too much", ("Refuse to pay more than half of your bounties in the last %s (at least %d), and you "

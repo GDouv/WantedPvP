@@ -567,8 +567,16 @@ local PATCH_NOTES = {
             { "Raid markers", "Setting a raid marker on a mob works again in dungeons: Wanted PvP adds nothing to that menu in instances." },
         } },
     } },
+    -- Grudgekeeper 1.17.2's two changes, the hunter's "I was paid" kept as a way out
+    ["2.5.2"] = { "13 December 2026", {
+        { "Changed", {
+            { "Unpaid bounties", "Owe a bounty for 3 days and you can't post kill orders or add gold until you pay or answer it.",
+              "Paying means mailing or trading the gold from the character that owes it, or the hunter saying it came. Marking it as paid isn't enough." },
+            { "Right-click menu", "Wanted PvP adds nothing to the menu on your own portrait." },
+        } },
+    }, { "Read the rules", function() GK.OpenRules() end } },
 }
-local PATCH_LATEST = "2.5.1"
+local PATCH_LATEST = "2.5.2"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -949,18 +957,26 @@ local function ScrollContent(L)
             .. (L.by == me and " collected the bounty" or " got there first") .. where .. "."
     end
     -- what we owe on it: a part to each hunter (GK.Owed); as the letter has it when the order is gone
-    local debts = {}
+    local debts, marked = {}, {}
     if o then
-        for _, e in ipairs(GK.Owed()) do
-            if e.o == o then debts[#debts + 1] = ("%s %s"):format(show(e.to), GK.MoneyText(e.share)) end
+        for _, e in ipairs(GK.Owed(false, true)) do
+            if e.o == o then
+                local t = e.marked and marked or debts
+                t[#t + 1] = ("%s %s"):format(show(e.to), GK.MoneyText(e.share))
+            end
         end
     end
+    local function List(t) return #t == 1 and t[1] or (table.concat(t, ", ", 1, #t - 1) .. " and " .. t[#t]) end
     if #debts > 0 then
         body[#body + 1] = " "
-        body[#body + 1] = ("You owe %s - mail or trade it, and it is marked paid by itself."):format(#debts == 1
-            and debts[1] or (table.concat(debts, ", ", 1, #debts - 1) .. " and " .. debts[#debts]))
+        body[#body + 1] = ("You owe %s - mail or trade it, and it is marked paid by itself."):format(List(debts))
         buttons[#buttons + 1] = { "Mark as paid", function() GK.PayShare(o) end }
         buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }   -- Wanted PvP (GK.RefusePay)
+    elseif #marked > 0 then
+        -- marked paid by hand, no gold seen going: still unpaid for the lock (Grudgekeeper 1.17.2)
+        body[#body + 1] = " "
+        body[#body + 1] = ("You owe %s. You marked it paid, but this character never sent them gold: mail or trade it.")
+            :format(List(marked))
     elseif not o and L.doneBy ~= me and not helped and owe > 0 and not L.tally then
         body[#body + 1] = " "
         body[#body + 1] = ("You owe them %s - mail or trade it to them, and it is marked paid by itself."):format(
