@@ -1,5 +1,13 @@
 # Changelog
 
+## Wanted PvP 2.5.3 (based on Grudgekeeper 1.17.3)
+
+- **Where it happened.** A kill order now says where and how long ago its target last killed you or another player, in the past week. Its row says "struck in Duskwood, 2 h ago" until someone sees them, and its card has a Where line. Each player sees the zone in their own language. The zone is sent only when What you share is set to Everything, and orders from older versions show nothing.
+- **Won't pay at the mailbox.** The mailbox card's Paid button is now Won't pay: since 2.5.2 marking a bounty paid by hand doesn't settle it, so the answer that takes it off the card is the refusal. A bounty you only marked as paid can still be refused, on the mailbox card, the order's card or its letter. Gold your client saw go is final. Paying later takes the refusal back.
+- **Tags.** When you add a note, the tag list shows only the preset tags and the ones you wrote yourself. Other players' own tags still show on their notes.
+- **Tooltip.** The line on an enemy's tooltip reads "you killed them 3" and "assists 1" instead of "you got them 3" and "you helped 1".
+- Grudgekeeper 1.17.3's "Last seen on public kill orders" and "My public target is seen" bring its public board what Wanted PvP has had from the start: every player shares where they see a kill order's target (unless What you share is set to Everything but my location), the order and the map show it for 15 minutes, and "A kill order target is near" under Settings, Warnings tells you when someone sees the target of your order, one you added gold to, or one who killed you.
+
 ## Wanted PvP 2.5.2 (based on Grudgekeeper 1.17.2)
 
 - **Right-click menu.** Wanted PvP no longer adds anything to the menu on your own portrait.

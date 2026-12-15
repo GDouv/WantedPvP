@@ -330,6 +330,12 @@ function GK.PosterCard(t, inLedger)
         rich.tiles[1] = { pot > 0 and GK.Coins(pot) or "None", "Bounty",
             givers > 0 and ("from %d player%s"):format(givers, givers == 1 and "" or "s") or "no gold on it" }
         local order = { { "Posted by", ("%s, %s"):format(Upper(by), GK.Ago(o.t)) } }
+        -- where and how long ago they last killed one of us (Grudgekeeper 1.17.3, Guild.lua Pub.LastDeed)
+        if o.deedAt then
+            local place = GK.OrderPlace and GK.OrderPlace(o)
+            order[#order + 1] = { "Where", place and ("killed one of us in %s, %s"):format(place, GK.Ago(o.deedAt))
+                or ("killed one of us %s"):format(GK.Ago(o.deedAt)) }
+        end
         -- they have levelled since: what the order said when posted, where we knew it (GK.OrderLevel)
         if o.was and o.l and o.l > o.was then
             order[#order + 1] = { "Level", ("%d when posted, seen at %d since"):format(o.was, o.l) }

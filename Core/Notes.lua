@@ -645,10 +645,12 @@ function GK.KnownTags(list)
         seen[tag] = true
         tags[#tags + 1] = tag
     end
-    local extra = {}
+    -- only mine past the presets (Grudgekeeper 1.17.3: "Yes, only mine", its owner, 2026-12-14): another player's own
+    -- tag stays on their note, and isn't offered to everyone on the channel
+    local extra, me = {}, LIB.Me()
     for _, p in pairs(Tables().people) do
         for author, byId in pairs(p.notes) do
-            if AuthorOn(p, author, list) then
+            if author == me and AuthorOn(p, author, list) then
                 for _, n in pairs(byId) do
                     if n.tag and not n.del and not seen[n.tag] and NoteList(p, author, n) == list then
                         seen[n.tag] = true

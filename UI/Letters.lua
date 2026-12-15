@@ -575,8 +575,20 @@ local PATCH_NOTES = {
             { "Right-click menu", "Wanted PvP adds nothing to the menu on your own portrait." },
         } },
     }, { "Read the rules", function() GK.OpenRules() end } },
+    -- Grudgekeeper 1.17.3's, but last seen and the seen warning, which Wanted PvP has had from the start
+    ["2.5.3"] = { "15 December 2026", {
+        { "New", {
+            { "Where it happened", "A kill order says where and how long ago its target last killed one of us this week." },
+        } },
+        { "Changed", {
+            { "Won't pay at the mailbox", "The mailbox card has Won't pay instead of Paid.",
+              "A bounty you only marked as paid can still be refused. Paying later takes it back." },
+            { "Tags", "The tag list shows only the preset tags and the ones you wrote." },
+            { "Tooltip", "An enemy's tooltip reads \"you killed them 3\" instead of \"you got them 3\"." },
+        } },
+    } },
 }
-local PATCH_LATEST = "2.5.2"
+local PATCH_LATEST = "2.5.3"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -975,8 +987,9 @@ local function ScrollContent(L)
     elseif #marked > 0 then
         -- marked paid by hand, no gold seen going: still unpaid for the lock (Grudgekeeper 1.17.2)
         body[#body + 1] = " "
-        body[#body + 1] = ("You owe %s. You marked it paid, but this character never sent them gold: mail or trade it.")
-            :format(List(marked))
+        body[#body + 1] = ("You owe %s. You marked it paid, but this character never sent them gold. Mail or trade it, "
+            .. "or say you won't pay."):format(List(marked))
+        buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }   -- Grudgekeeper 1.17.3
     elseif not o and L.doneBy ~= me and not helped and owe > 0 and not L.tally then
         body[#body + 1] = " "
         body[#body + 1] = ("You owe them %s - mail or trade it to them, and it is marked paid by itself."):format(

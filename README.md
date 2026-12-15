@@ -32,9 +32,9 @@ CurseForge app does all of this by itself.
 - **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it, shared with their group.
 - **Bounties on trust.** An order's card shows how its poster has paid bounties lately. Owe a bounty for three days
   and you post nothing new and add no gold until it is paid or answered. Paid means the gold went by mail or trade
-  from the character that owes it, or the hunter said it came: marking it as paid isn't enough. Don't believe a kill? Say "I won't pay" on its card: it counts
-  on your record and the hunter's, and refusing more than half of your bounties in a week (at least 3) stops your
-  posting and backing for a while.
+  from the character that owes it, or the hunter said it came: marking it as paid isn't enough. Don't believe a kill?
+  Say "I won't pay" on its card or at the mailbox: it counts on your record and the hunter's, and refusing more than
+  half of your bounties in a week (at least 3) stops your posting and backing for a while.
 - **The rules on one sheet** (Kill orders, Rules, or `/wpvp rules`), every number read from the rules themselves.
 - **Level check.** A player whose level can't be true, or whose score their kills could never make, is hidden by
   itself. Settings, Public channel, Hidden players (or `/wpvp hidden`) lists everyone you hid, to show them again.
@@ -56,7 +56,7 @@ CurseForge app does all of this by itself.
 ## Code
 
 The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it. Grudgekeeper 1.15.0 is merged in
-as published. 1.16.0, 1.16.1, 1.17.0, 1.17.1 and 1.17.2 are imported as published on the `upstream` branch, with their selected parts
+as published. 1.16.0, 1.16.1, 1.17.0, 1.17.1, 1.17.2 and 1.17.3 are imported as published on the `upstream` branch, with their selected parts
 ported by hand (the public board and the top-100 leaderboard are not taken: here everything is public already, and
 the leaderboard shows everyone). The other commits are this project's, so every
 change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list, level check, old-version

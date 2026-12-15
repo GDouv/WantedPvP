@@ -31,7 +31,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
   prime due depuis trois jours bloque tes nouvelles kill orders et tes ajouts d'or tant qu'elle n'est ni payée ni
   contestée. Payée veut dire : l'or est parti par courrier ou par échange depuis le personnage qui la doit, ou le
   chasseur a dit l'avoir reçu. La marquer comme payée ne suffit pas. Tu ne crois
-  pas à un kill ? « I won't pay » sur sa fiche : ça compte sur ton historique et sur celui du chasseur, et refuser plus
+  pas à un kill ? « I won't pay » sur sa fiche ou « Won't pay » à la boîte aux lettres : ça compte sur ton historique et sur celui du chasseur, et refuser plus
   de la moitié de tes primes sur 7 jours (au moins 3) bloque un temps tes kill orders et tes ajouts d'or.
 - **Les règles sur une seule fiche** (Kill orders, Rules, ou `/wpvp rules`).
 - **Contrôle de niveau** : un joueur dont le niveau est impossible, ou dont le score ne peut pas venir de ses kills,

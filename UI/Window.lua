@@ -338,6 +338,11 @@ local function OrderRow(o, me)
         if o.seen then
             bits[#bits + 1] = o.seen.z and ("seen in %s, %s"):format(o.seen.z, GK.Ago(o.seen.t))
                 or ("seen " .. GK.Ago(o.seen.t))
+        elseif o.deedAt then
+            -- else where and how long ago they last killed one of us (Grudgekeeper 1.17.3, Guild.lua Pub.LastDeed)
+            local place = GK.OrderPlace and GK.OrderPlace(o)
+            bits[#bits + 1] = place and ("struck in %s, %s"):format(place, GK.Ago(o.deedAt))
+                or ("struck " .. GK.Ago(o.deedAt))
         end
         it.sub = table.concat(bits, " - ")
     else
@@ -1454,9 +1459,11 @@ local function DetailCard(spec)
             buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }
         elseif #marked > 0 then
             -- marked paid by hand, no gold seen going: it still stops posting and adding gold (Grudgekeeper 1.17.2)
-            oweRow = { "You owe", ("%s. You marked it paid, but this character never sent them gold: mail or trade it.")
-                :format(List(marked)) }
+            oweRow = { "You owe", ("%s. You marked it paid, but this character never sent them gold. Mail or trade it, "
+                .. "or say you won't pay."):format(List(marked)) }
             rows[2] = oweRow
+            -- still yours to refuse (Grudgekeeper 1.17.3, Pub.Refusable)
+            buttons[#buttons + 1] = { "I won't pay", function() GK.RefusePay(o, true) end }
         elseif GK.IRefused and GK.IRefused(o) then
             oweRow = { "You refused", "to pay this bounty. Paying it after all takes that back." }
             rows[2] = oweRow

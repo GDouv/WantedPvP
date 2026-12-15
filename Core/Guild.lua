@@ -126,10 +126,11 @@ local STATES = { o = 0, d = 1, p = 2, x = 2, e = 2 }   -- an order only ever mov
 -- One table for the fields of every message, refilled each time: a login brings hundreds of messages
 -- and no handler keeps the table, only the values it copies out. Fields a longer message left behind
 -- are cleared, so a short message can never read another's tail.
+-- At most 26: an O, a C passed on, ends at 25 since 2.5.3 (where it happened, Pub.DeedFields), with one to spare.
 local fields, fieldCount = {}, 0
 local function Split(text)
     local n, start = 0, 1
-    while n < 24 do
+    while n < 26 do
         local i = text:find(";", start, true)
         n = n + 1
         if not i then
@@ -896,8 +897,11 @@ local function Given(o, payer)
     return o.pot and o.pot[payer] or 0
 end
 
---- Whether a payer has paid a hunter their part: per hunter, or the whole as an older client marks it.
+--- Whether a payer has paid a hunter their part: per hunter, or the whole as an older client marks it. A part only
+--- marked paid by hand and refused after (Grudgekeeper 1.17.3) is not: the refusal stands, whatever the whole says,
+--- until gold sent or a new mark takes it back (GK.PayShare).
 function GK.IsPaid(o, payer, hunter)
+    if o.byHand and GK.HandPaid(o, payer, hunter) and GK.Refused(o, payer, hunter) then return false end
     if payer == o.by and o.state == "p" then return true end
     if o.paid and o.paid[payer] then return true end
     return o.paidTo ~= nil and o.paidTo[payer] ~= nil and o.paidTo[payer][hunter] == true
@@ -1171,15 +1175,24 @@ function GK.IRefused(o)
     return false
 end
 
---- We won't pay o's hunters (on), each we haven't paid; or we take it back (on false). True when anything changed.
-function GK.RefusePay(o, on)
+--- Whether a part of ours can still be refused: not paid, or only marked paid by hand with no word from the hunter
+--- that it came (Grudgekeeper 1.17.3: since 2.5.2 a mark by hand pays nothing, so one who clicked Paid on a kill they
+--- never believed was held with no way out but the gold). Gold our client saw go is final.
+function Pub.Refusable(o, payer, hunter)
+    if not GK.IsPaid(o, payer, hunter) then return true end
+    return GK.HandPaid(o, payer, hunter) and GK.GotWord(o, payer, hunter) ~= "r"
+end
+
+--- We won't pay o's hunters (on), each we haven't paid; or we take it back (on false). to: that hunter alone (the
+--- mailbox's Won't pay). True when anything changed.
+function GK.RefusePay(o, on, to)
     local me = LIB.Me()
     if not (me and o and o.doneBy and (o.state == "d" or o.state == "p")) then return false end
     local given = Given(o, me)
     if given <= 0 then return false end
     local changed = false
     for _, h in ipairs(GK.Hunters(o)) do
-        if h ~= me and GK.Part(o, given, h) > 0 and not (on and GK.IsPaid(o, me, h))
+        if h ~= me and (not to or h == to) and GK.Part(o, given, h) > 0 and not (on and not Pub.Refusable(o, me, h))
             and Pub.SetRefused(o, me, h, on and true or false) then
             Send(Msg("X", PROTO, o.by, o.id, h, on and 1 or 0))
             changed = true
@@ -1364,6 +1377,86 @@ end
 --- When an order's target was got, for the Done views: the kill's own time where anyone told us, else when we heard.
 function GK.KilledAt(o) return o.killedAt or o.doneAt end
 
+-- ---------------------------------------------------------------------------
+-- Where it happened (Grudgekeeper 1.17.3's rule 2.10, for our orders): an order says where and how long before it
+-- went up its target last killed its poster or another of us, this past week (o.deedMap, o.deedAt), so a hunter
+-- knows where to look. The zone goes as its map id from LibForever's list, never its name, so each client names it
+-- in its own language; and only from a client that shares its place (GK.SharesPlace), as every zone we send. The
+-- time goes as minutes before the post, so two clients' clocks don't matter. Said once, and kept: C and O fields 23
+-- and 24, both empty from an older client.
+-- ---------------------------------------------------------------------------
+Pub.DEED_FOR = 7 * GK.DAY
+
+--- When and where this player last killed you, or another of us, in the past week: the time, and the zone's name as
+--- it was written (ours in our language; another's in theirs, which MapOf may not know). nil when none.
+function Pub.LastDeed(key, now)
+    local at, zone
+    for _, e in ipairs(GK.char and GK.char.log or {}) do
+        if type(e) == "table" and e.k == "D" and e.n == key and type(e.t) == "number" and e.t >= now - Pub.DEED_FOR then
+            at, zone = e.t, e.z
+            break                                       -- the newest first (GK.AddLog)
+        end
+    end
+    for _, e in ipairs(GK.Store().feed or {}) do
+        if type(e) == "table" and e.kind == "D" and e.n == key and type(e.t) == "number"
+            and e.t >= now - Pub.DEED_FOR and e.t > (at or 0) then
+            at, zone = e.t, e.z
+        end
+    end
+    local f = GK.char and GK.char.foes and GK.char.foes[key]
+    if not at and f and type(f.lastDeath) == "number" and f.lastDeath >= now - Pub.DEED_FOR then at = f.lastDeath end
+    return at, zone
+end
+
+--- A zone's map id by this client's name for it, from LibForever's list of the world's zones; nil when unknown.
+--- Two maps of one name give the lowest id, so every client sends the same one.
+function Pub.MapOf(zone)
+    if type(zone) ~= "string" or zone == "" then return nil end
+    if not Pub.mapOf then
+        local maps, info = LIB.Maps, C_Map and C_Map.GetMapInfo
+        if type(maps) ~= "table" or not info then return nil end
+        Pub.mapOf = {}
+        for id in pairs(maps) do
+            local ok, m = pcall(info, id)
+            local name = ok and type(m) == "table" and m.name
+            if type(name) == "string" and name ~= "" and (not Pub.mapOf[name] or id < Pub.mapOf[name]) then
+                Pub.mapOf[name] = id
+            end
+        end
+    end
+    return Pub.mapOf[zone]
+end
+
+--- A map id as it may be read: one LibForever's list holds, else nil.
+function Pub.KnownMap(v)
+    local id = Int(v, 1, 1e6)
+    return id and type(LIB.Maps) == "table" and LIB.Maps[id] ~= nil and id or nil
+end
+
+--- Where an order's target last killed one of us, by this client's name for the zone; nil when it doesn't say.
+function GK.OrderPlace(o)
+    local id = type(o) == "table" and o.deedMap
+    if not (id and C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, m = pcall(C_Map.GetMapInfo, id)
+    local name = ok and type(m) == "table" and m.name
+    return type(name) == "string" and name ~= "" and GK.Clean(name, 40) or nil
+end
+
+--- The two fields an order says it with: the map id, and the minutes before the post (nil, nil when it doesn't).
+function Pub.DeedFields(o)
+    local ago = type(o.deedAt) == "number" and o.t and math.floor((o.t - o.deedAt) / 60) or nil
+    if ago and (ago < 0 or ago > Pub.DEED_FOR / 60) then ago = nil end
+    return o.deedMap, ago
+end
+
+--- Read them off a C or O: said once, an order heard before its poster's client said them takes them now, and never
+--- another place or time after.
+function Pub.ReadDeed(o, map, ago)
+    if not o.deedMap then o.deedMap = Pub.KnownMap(map) end
+    ago = Int(ago, 0, Pub.DEED_FOR / 60)
+    if not o.deedAt and ago and o.t then o.deedAt = o.t - ago * 60 end
+end
+
 local function OrderText(o)
     local rf, sx = LookOf(o.n)
     -- Wanted PvP: 18 kills it is for, 19 the hunters' tally (HitsText), 20 why so many ("Victim:3", GK.MaxKillsOn)
@@ -1371,7 +1464,8 @@ local function OrderText(o)
     return Msg("C", PROTO, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state, o.doneBy, o.note, o.auto,
         rf, sx, need > 1 and need or nil, need > 1 and Pub.HitsText(o) or nil, need > 1 and o.proof or nil,
         need > 1 and Pub.GroupsText(o) or nil,      -- 21: who got each kill together (GK.KillShares)
-        o.killedAt)                                 -- 22: when the target was got (Grudgekeeper's 18; ours is taken)
+        o.killedAt,                                 -- 22: when the target was got (Grudgekeeper's 18; ours is taken)
+        Pub.DeedFields(o))                          -- 23, 24: where and how long before the post they struck
 end
 
 local function SendOrder(o) Send(OrderText(o)) end
@@ -1700,9 +1794,12 @@ function GK.PostOrder(t, reward, note, auto, kills)
     -- Seconds since 1970 make an id no reinstall can hand out twice.
     local id = math.max(now, s.nextId or 1)
     s.nextId = id + 1
+    -- where and when they last struck one of us (Pub.LastDeed): the place only from a client that shares its own
+    local deedAt, deedZone = Pub.LastDeed(t.key, now)
     local o = { key = me .. "#" .. id, id = id, by = me, n = t.key, guid = t.guid, c = t.c, r = t.r, l = t.l,
         reward = reward, note = note, t = now, exp = now + (auto and AUTO_DAYS or ORDER_DAYS) * GK.DAY,
-        state = "o", auto = auto, kills = kills > 1 and kills or nil, proof = proof }
+        state = "o", auto = auto, kills = kills > 1 and kills or nil, proof = proof,
+        deedAt = deedAt, deedMap = GK.SharesPlace() and Pub.MapOf(deedZone) or nil }
     s.orders[o.key] = o
     Touched()
     Trim(s)
@@ -3022,6 +3119,7 @@ local function ApplyOrder(by, f, base, relayed)
         o.kills = (not o.auto) and kills or nil
         o.proof = o.kills and GK.Clean(Field(20), 80) or nil
     end
+    Pub.ReadDeed(o, Field(23), Field(24))             -- where and when they struck, said once
     -- the poster's tally of kills (19), joined to ours; and what of ours it lacks, for the resay below
     local theirHits
     if not relayed and GK.KillsFor(o) > 1 then
@@ -3241,6 +3339,9 @@ local function OnSharePaid(sender, f)
         local part = hunter and GK.Part(o, given, hunter) or 0
         if part <= 0 then return end
         local hand = f[6] == "m"
+        -- a mark said again does not take back the refusal said after it (Grudgekeeper 1.17.3): only X 0, gold sent
+        -- or a new mark, which says X 0 too, do
+        if hand and GK.HandPaid(o, sender, hunter) and GK.Refused(o, sender, hunter) then return end
         if GK.IsPaid(o, sender, hunter) then
             -- said again, or the gold went after a mark by hand: only how it was paid can change
             if Pub.SetHand(o, sender, hunter, hand) then GK.Changed() end
@@ -3286,7 +3387,8 @@ function Pub.OnRefuse(sender, f)
     if not (o.state == "d" or o.state == "p") then return end
     local given = Given(o, sender)
     if given <= 0 or GK.Part(o, given, hunter) <= 0 then return end
-    if on == 1 and GK.IsPaid(o, sender, hunter) then return end
+    -- once paid, nothing to refuse; but a part only marked by hand can be (Pub.Refusable; Grudgekeeper 1.17.3)
+    if on == 1 and not Pub.Refusable(o, sender, hunter) then return end
     if Pub.SetRefused(o, sender, hunter, on == 1) then GK.Changed() end
 end
 
@@ -3705,7 +3807,7 @@ local function Answer(passOnly)
             local need = GK.KillsFor(o)
             return Msg("O", PROTO, o.by, o.id, o.n, o.c, o.r, o.l, o.guid, o.reward, o.t, o.exp, o.state,
                 o.doneBy, o.note, o.auto, rf, sx, need > 1 and need or nil, need > 1 and Pub.HitsText(o) or nil,
-                need > 1 and o.proof or nil, need > 1 and Pub.GroupsText(o) or nil, o.killedAt)
+                need > 1 and o.proof or nil, need > 1 and Pub.GroupsText(o) or nil, o.killedAt, Pub.DeedFields(o))
         end)
     end
     -- what others put in the open orders' pots, ours too: after the orders, so whoever asked has the order

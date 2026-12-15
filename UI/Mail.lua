@@ -16,6 +16,10 @@ local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Cor
 
 -- 24 wider since the button says what it fills in (Fill in mail, 2026-11-24): the words beside it keep their room
 local W, ROW_H, ROWS_TOP, MAX_ROWS = 344, 44, 34, 5
+-- the row's right button: Won't pay, wider than the Paid it replaced (Grudgekeeper 1.17.3), and the words beside it
+-- what is left past the face (40) and Fill in mail (94 and a gap)
+local REFUSE_W = 74
+local TEXT_W = W - 32 - 40 - 98 - REFUSE_W
 local SEND_WINDOW = 60      -- seconds from Send to the game's word that the letter went
 local TRADE_WINDOW = 10     -- seconds after a trade closes that our money may still change for it
 
@@ -114,7 +118,7 @@ local function Row(i)
     b:SetPoint("TOPLEFT", 16, -(ROWS_TOP + (i - 1) * ROW_H))
     b.face = GK.MakePortrait(b, 30)
     b.face.tex:SetPoint("CENTER", b, "LEFT", 18, 0)
-    local text = W - 32 - 40 - 152
+    local text = TEXT_W
     b.name = b:CreateFontString(nil, "ARTWORK")
     Ink(b.name, GK.INK, 12)
     b.name:SetPoint("TOPLEFT", 40, -8)
@@ -127,21 +131,23 @@ local function Row(i)
     b.what:SetWidth(text)
     b.what:SetJustifyH("LEFT")
     b.what:SetWordWrap(false)
-    b.paid = GK.FrameButton(b, "Paid", 54, function() if b.entry then GK.PayShare(b.entry.o, b.entry.to) end end)
+    -- Won't pay, where Paid was (Grudgekeeper 1.17.3): a mark by hand pays nothing since 2.5.2, so Paid only kept the
+    -- debt on the card and the lock on, and the answer that ends both is the refusal ("it's stuck on my mail every time
+    -- I open it, asking me to pay it", a Grudgekeeper player on CurseForge, 2026-12-14). Marking it paid another way is
+    -- still on the order's card and its letter.
+    b.paid = GK.FrameButton(b, "Won't pay", REFUSE_W, function()
+        if b.entry then GK.RefusePay(b.entry.o, true, b.entry.to) end
+    end)
     b.paid:SetPoint("RIGHT", 0, 0)
-    if b.paid.SetMotionScriptsWhileDisabled then b.paid:SetMotionScriptsWhileDisabled(true) end   -- Marked's tooltip
     b.paid:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Won't pay")
+        GameTooltip:AddLine(("Don't believe the kill? It leaves this card, and it counts on your record and on %s's. "
+            .. "Paying later takes it back."):format(b.entry and GK.Show(b.entry.to) or "the hunter"), 1, 1, 1, true)
         if b.entry and b.entry.marked then
             -- marked by hand, no gold seen going (Grudgekeeper 1.17.2)
-            GameTooltip:AddLine("Marked as paid")
-            GameTooltip:AddLine("You marked it paid, but this character never sent them gold. Until you mail or trade "
-                .. "it, or they say it came, it counts as unpaid.", 1, 1, 1, true)
-        else
-            GameTooltip:AddLine("Paid another way")
-            GameTooltip:AddLine("Mark it paid. Money you mail or trade them is marked by itself.", 1, 1, 1, true)
-            GameTooltip:AddLine("Marked this way, it still counts as unpaid until you send the gold or they say it came.",
-                1, 1, 1, true)
+            GameTooltip:AddLine("You marked this one paid, but this character never sent them gold: it counts as "
+                .. "unpaid until you mail or trade it, or they say it came.", 1, 0.82, 0, true)
         end
         GameTooltip:Show()
     end)
@@ -222,8 +228,6 @@ local function Update()
         local left = credit > 0 and (" (%s still)"):format(GK.Coins(e.share - credit, 11)) or ""
         b.what:SetText(("%s%s for %s"):format(GK.Coins(e.share, 11), left, GK.Show(e.o.n)))
         b.fill:SetEnabled(atMail and true or false)
-        b.paid:SetText(e.marked and "Marked" or "Paid")
-        b.paid:SetEnabled(not e.marked)
         b:Show()
     end
     for i = n + 1, #card.rows do card.rows[i]:Hide() end
@@ -235,7 +239,11 @@ local function Update()
     card.note:SetPoint("TOPLEFT", 20, -(y + 4))
     card:SetHeight(y + 40)
     -- the test's: "hva betyr 'fill in leaves the name and the gold empty'?" (the owner, 2026-11-24)
-    card.note:SetText(not GK.testMode and "Mail or trade them the money and it is marked paid by itself."
+    local marked = false
+    for i = 1, n do if owed[i].marked then marked = true end end
+    card.note:SetText(not GK.testMode and (marked
+        and "Mail or trade them the money and it is marked paid by itself. One you only marked paid still counts as unpaid."
+        or "Mail or trade them the money and it is marked paid by itself.")
         or named and "A test, but a real letter: Fill in mail writes the name you gave and the gold, and Send sends it."
         or "Only a test: Fill in mail adds no name and no gold, so nothing real is sent.")
     card:ClearAllPoints()
