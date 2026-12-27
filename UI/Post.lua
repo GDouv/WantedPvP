@@ -398,11 +398,19 @@ local function Build(parent)
 
     frame.seal = GK.FrameButton(frame, "Post it", 140, Seal)
     frame.seal:SetPoint("BOTTOMRIGHT", -16, 14)
+    -- how many of your five are open, beside the button, so the limit is no surprise (Grudgekeeper 1.18.1: "det må da
+    -- være tydelig i guess at du har x/15 åpne")
+    frame.open = frame:CreateFontString(nil, "ARTWORK")
+    Ink(frame.open, FADED, TEXT_FONT, 11)
+    frame.open:SetPoint("LEFT", frame, "BOTTOMLEFT", 22, 14 + 11)
+    frame.open:SetPoint("RIGHT", frame.seal, "LEFT", -6, 0)
+    frame.open:SetJustifyH("LEFT")
+    frame.open:SetWordWrap(false)
     -- what gives way to your list of ten (ShowFull)
     frame.sheetParts = { top, foot, back, frame.face, frame.crest, frame.crestRing, frame.name, frame.level,
         frame.bounty, frame.bounty.left, frame.bounty.right, frame.gold, frame.silver, frame.kills, frame.killsWord,
         frame.note, frame.small,
-        frame.seal }
+        frame.seal, frame.open }
     frame.full = CreateFrame("Frame", nil, frame)
     frame.full:SetAllPoints(frame)
     frame.full.rows = {}
@@ -532,10 +540,10 @@ function GK.PostPlan(t)
             if why then p.small, p.blocked = why, true end
         end
         p.amount = mine and mine.reward or 0
+        p.open = GK.MyOpenOrders and GK.MyOpenOrders() or {}           -- Guild.lua's, where it is loaded
         -- a new one where you have as many open as there can be: your list, to withdraw one (ShowFull)
         if not mine then
-            p.open = GK.MyOpenOrders and GK.MyOpenOrders() or {}       -- Guild.lua's, where it is loaded
-            p.full = #p.open >= (GK.MAX_OPEN_PER_POSTER or 10)
+            p.full = #p.open >= (GK.MAX_OPEN_PER_POSTER or 5)
         end
     end
     p.asksWhy = not pot
@@ -569,6 +577,7 @@ Dress = function(t)
     frame.kills:ClearFocus()
     frame.kills:SetShown(false)                     -- Wanted PvP: the kills box, shown for an order below
     frame.killsWord:SetShown(false)
+    frame.open:Hide()                               -- the count: an order of your own only (below)
     if not order then
         frame.noteBox:Hide()
         local on = GK.IsTracked(t.key)
@@ -591,6 +600,12 @@ Dress = function(t)
     frame.seal:SetText(plan.button)
     if frame.seal.SetEnabled then frame.seal:SetEnabled(not plan.blocked) end        -- Public: a guard says no
     frame.noteBox:SetShown(plan.asksWhy)
+    -- yours, new or to change: how many of your five are open (Grudgekeeper 1.18.1)
+    local own = plan.case == "new" or plan.case == "change"
+    frame.open:SetShown(own and plan.open ~= nil)
+    if own and plan.open then
+        frame.open:SetText(("Open orders: %d of %d"):format(#plan.open, GK.MAX_OPEN_PER_POSTER or 5))
+    end
     local amount = plan.amount
     -- Wanted PvP: how many kills, for a new order or your own while none of its kills is got
     local canKills = not plan.pot and (not plan.mine or not (plan.mine.hits and next(plan.mine.hits)))

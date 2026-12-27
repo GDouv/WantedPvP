@@ -26,7 +26,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
   répit après une kill order accomplie sur quelqu'un ; pas de kill order sur un joueur de plus de 10 niveaux en dessous
   de toi (au-dessus, toujours) ; trois nouvelles par jour ; les automatiques durent un jour. Tous les clients rejettent
   celles qui enfreignent ces règles. Masquer les kill orders sur un joueur : clic droit, ou `/wpvp hide <nom>`.
-- **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit, partagée avec les membres de son groupe présents (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
+- **Primes sur plusieurs kills** : jusqu'au nombre de fois où la cible a tué un même joueur ; chaque kill paie sa part à celui qui le réussit, partagée avec les membres de son groupe présents qui ont Wanted PvP (3 gold pour 3 kills : 2 kills, 2 gold). Les kills d'un chasseur ne comptent qu'une fois toutes les 10 minutes.
 - **Primes sur la confiance** : la fiche d'une kill order montre comment son auteur a payé ses primes récemment. Une
   prime due depuis trois jours bloque tes nouvelles kill orders et tes ajouts d'or tant qu'elle n'est ni payée ni
   contestée. Payée veut dire : l'or est parti par courrier ou par échange depuis le personnage qui la doit, ou le
@@ -37,6 +37,8 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 - **Contrôle de niveau** : un joueur dont le niveau est impossible, ou dont le score ne peut pas venir de ses kills,
   est masqué automatiquement. Settings, Public channel, Hidden players (ou `/wpvp hidden`) liste tous les joueurs
   masqués, avec un bouton pour les réafficher.
+- **La War Map de toute ta faction** : Mine montre les zones que tu as gagnées ; Faction montre qui, dans ta
+  faction, tient chaque zone, en comptant tous ceux qui ont Wanted PvP, actif dès l'installation (`/wpvp map`).
 - **Le classement complet** : tous ceux qui ont marqué des points y sont, page par page, avec ta propre ligne
   toujours visible (Grudgekeeper s'arrête au top 100).
 - **Notes Shame et Kudos personnelles** par défaut (partage au choix : Settings, Sharing).
@@ -46,7 +48,7 @@ téléchargement. L'application CurseForge fait tout ça toute seule.
 
 ## Commandes
 
-- `/wpvp` : ouvrir la fenêtre. `/wpvp options` : paramètres. `/wpvp help` : toutes les commandes.
+- `/wpvp` : ouvrir la fenêtre. `/wpvp map` : la War Map. `/wpvp options` : paramètres. `/wpvp help` : toutes les commandes.
 - `/wpvp channel`, `/wpvp channel <nom>`, `/wpvp channel default`
 - `/wpvp ignore <nom>`, `/wpvp unignore <nom>`, `/wpvp ignored`
 - `/wpvp hide <nom>`, `/wpvp unhide <nom>`, `/wpvp hidden`

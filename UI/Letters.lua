@@ -286,7 +286,7 @@ end
 -- the end of NEWS, and its words in NEWS_WORDS.
 -- Wanted PvP: its own letters follow Grudgekeeper's last ("1.14.0", what a first install marks as seen)
 local NEWS = { "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.9.0", "1.12.0", "1.13.0", "1.14.0", "1.1.0", "2.0.0", "2.1.0", "2.2.0", "2.3.0",
-    "2.4.0", "2.5.0" }
+    "2.4.0", "2.5.0", "2.6.0" }
 local LATEST = NEWS[#NEWS]
 
 -- Each letter in his voice: two short paragraphs with air between and no numbers, and a button to where
@@ -380,6 +380,13 @@ local NEWS_WORDS = {
         "",
         "Open the patch notes to see what's new.",
     }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.5.0") end },
+    -- the War Map's version (Grudgekeeper 1.18): the letter opens its notes, these words stand only where a scroll is
+    -- drawn anyway (a test)
+    ["2.6.0"] = { "Patch notes", {
+        "Wanted PvP has a War Map now: every fight fills in the zone where it happened, yours and your side's.",
+        "",
+        "Open the patch notes to see what's new.",
+    }, "seal_red", "Patch notes", function() GK.OpenPatchNotes("2.6.0") end },
 }
 
 --- The news letters not seen yet, oldest first: all of them when none was, those after the one seen last,
@@ -587,8 +594,27 @@ local PATCH_NOTES = {
             { "Tooltip", "An enemy's tooltip reads \"you killed them 3\" instead of \"you got them 3\"." },
         } },
     } },
+    -- Grudgekeeper 1.18.0 and 1.18.1: the War Map with Faction for its Guild, the window size, TSM, the count of open
+    -- orders, old orders, the automatic order's pin. Its picture is Grudgekeeper's teaser, made-up names and no words.
+    ["2.6.0"] = { "27 December 2026", {
+        { "New", {
+            { "War Map (beta)", "A map of Azeroth that fills in as you fight. Open the War Map tab beside News, or type /wpvp map." },
+            { "Mine and Faction", "See the zones you hold, or who on your side holds each zone, all time or this month.",
+              "Faction counts everyone on your side who runs Wanted PvP. This month starts over on the 1st." },
+            { "Window size", "Make Wanted PvP's windows and letters bigger or smaller under Settings > Appearance." },
+        } },
+        { "Changed", {
+            { "Open orders", "The kill order sheet shows how many of your 5 kill orders are open." },
+            { "Group bounties", "Only group members who run Wanted PvP share a bounty.",
+              "Someone without it never hears they are owed, so their payer could never settle it." },
+            { "Bounties you owe, with TSM", "At a mailbox, the card sits beside TSM's mail window.",
+              "To use Fill in mail, press WoW UI in TSM." },
+            { "Old kill orders", "A kill order that has closed no longer comes back weeks later as a new one, with a letter." },
+            { "Automatic kill orders", "The map pin shows where you died, not the graveyard you released to." },
+        } },
+    }, { "Open War Map", function() GK.OpenWarMap() end }, picture = "notes_warmap" },
 }
-local PATCH_LATEST = "2.5.3"
+local PATCH_LATEST = "2.6.0"
 GK.PATCH_NOTES, GK.PATCH_LATEST = PATCH_NOTES, PATCH_LATEST       -- for tools/smoke_grudgekeeper.py
 
 local NOTES_W, NOTES_H, NOTES_TEXT_W = 460, 520, 392      -- the notes scroll when they run past about 390
@@ -640,11 +666,24 @@ local function BuildNotes()
     f.close = GK.FrameButton(f, "Close", 110, function() f:Hide() end)
     f.close:SetPoint("BOTTOMRIGHT", -16, 14)
     -- a version's way to what it is about (Open settings): the notes close, and there it opens
-    f.go = GK.FrameButton(f, "", 130, function()
+    local function Go()
         local go = f.goFn
         f:Hide()
         if go then go() end
-    end)
+    end
+    f.go = GK.FrameButton(f, "", 130, Go)
+    -- a version's picture, at the top in a thin frame of the ink: a click on it goes where the button goes
+    -- (Grudgekeeper 1.18.0)
+    f.pic = CreateFrame("Button", nil, f.body, "BackdropTemplate")
+    f.pic:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    f.pic.art = f.pic:CreateTexture(nil, "ARTWORK")
+    f.pic.art:SetPoint("TOPLEFT", 1, -1)
+    f.pic.art:SetPoint("BOTTOMRIGHT", -1, 1)
+    f.pic.lit = f.pic:CreateTexture(nil, "HIGHLIGHT")
+    f.pic.lit:SetAllPoints(f.pic.art)
+    f.pic.lit:SetColorTexture(1, 1, 1, 0.08)
+    f.pic:SetScript("OnClick", Go)
+    f.pic:Hide()
     f.go:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
     f.go:Hide()
     notes = f
@@ -709,7 +748,17 @@ local function ShowNotes(head, sub, p)
         fs:SetWidth(NOTES_TEXT_W)
         y = y + (fs:GetStringHeight() or 12) + gap
     end
-    -- the thank you first, in its frame
+    -- a picture first, the width of the words and half as tall
+    f.pic:SetShown(p.picture ~= nil)
+    if p.picture then
+        f.pic.art:SetTexture("Interface\\AddOns\\WantedPvP\\Media\\" .. p.picture)
+        f.pic:ClearAllPoints()
+        f.pic:SetPoint("TOPLEFT", 0, -y)
+        f.pic:SetSize(NOTES_TEXT_W, NOTES_TEXT_W / 2)
+        f.pic:SetBackdropBorderColor(GK.INK[1], GK.INK[2], GK.INK[3], 0.6)
+        y = y + NOTES_TEXT_W / 2 + 4
+    end
+    -- the thank you next, in its frame
     local thanks = f.thanks
     thanks:SetShown(p.thanks ~= nil)
     if p.thanks then
@@ -730,7 +779,7 @@ local function ShowNotes(head, sub, p)
     -- like store så vanskelig å se noe formatering"): a part's heading large in the title's type with a line under it,
     -- a point's lead in the text's type in blood, its words in ink.
     for si, section in ipairs(p[2]) do
-        if si > 1 or p.thanks then y = y + 12 end
+        if si > 1 or p.thanks or p.picture then y = y + 12 end
         n = n + 1
         local h = NotesLine(n, GK.BLOOD, GK.TITLE_FONT, 22)
         h:SetText(section[1])
@@ -1496,6 +1545,7 @@ local function SheetFrame(name, w, h, template)
     f:SetScript("OnDragStart", DragStart)
     f:SetScript("OnDragStop", DragStop)
     sheets[#sheets + 1] = f
+    GK.ScaleWindow(f)                                -- at the Window size picked (Core.lua)
     return f
 end
 
@@ -1979,6 +2029,7 @@ local function BuildLetter()
     f:Hide()
     -- where it stood, if it was moved (a key of its own: the iron frame's place was for a frame twice its size)
     if LIB.RegisterWindow then LIB.RegisterWindow(f, GK.db, "letter") end
+    GK.ScaleWindow(f, "letter")                      -- at the Window size picked, its place measured at it (Core.lua)
     -- Nothing is drawn again under the mouse while it is dragged: what changed meanwhile waits for it to be
     -- let go. The letter was filled again on every change the guild sent, as it moved: "det er noe rart med
     -- texten når jeg drar vinduet rundt, det flickerer" (the owner, 2026-11-18).

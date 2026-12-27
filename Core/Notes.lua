@@ -870,6 +870,10 @@ function GK.AddNote(key, text, tag, list, info)
     key = GK.PlayerKey(ValidKey(key))
     if not key then return nil, "That player has no name we can keep." end
     text, tag = GK.Clean(text, MAX_TEXT), GK.Clean(tag, GK.MAX_TAG)
+    -- slurs hidden as it is written: a shared note goes to strangers (Censor.lua)
+    if GK.CensorNote then
+        text, tag = text and (GK.CensorNote(text) or text), tag and (GK.CensorNote(tag) or tag)
+    end
     if not (text or tag) then return nil, "Write something first." end
     if list ~= nil and not LISTS[list] then return nil, "There is no such list." end
     local p = GK.Person(key, true)
@@ -1001,6 +1005,10 @@ local function OnNote(sender, f)
     if not (key and id and ts) then return false end
     local del = f[6] == "1"
     local text, tag = GK.Clean(f[11], MAX_TEXT), GK.Clean(f[7], GK.MAX_TAG)
+    -- whatever client wrote it, slurs hidden (Censor.lua)
+    if GK.CensorNote then
+        text, tag = text and (GK.CensorNote(text) or text), tag and (GK.CensorNote(tag) or tag)
+    end
     if del then
         text, tag = nil, nil
     elseif not (text or tag) then

@@ -29,7 +29,7 @@ CurseForge app does all of this by itself.
   on someone is fulfilled; no order on a player more than 10 levels below you (above you, always); three new orders a
   day; automatic orders last one day. Every client drops orders that break these rules. Hide every order on a player
   for yourself (right-click, or `/wpvp hide <name>`).
-- **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it, shared with their group.
+- **Bounties for several kills**, up to as many as the target made on one player; each kill pays its part to whoever lands it, shared with the group members who run Wanted PvP.
 - **Bounties on trust.** An order's card shows how its poster has paid bounties lately. Owe a bounty for three days
   and you post nothing new and add no gold until it is paid or answered. Paid means the gold went by mail or trade
   from the character that owes it, or the hunter said it came: marking it as paid isn't enough. Don't believe a kill?
@@ -38,6 +38,8 @@ CurseForge app does all of this by itself.
 - **The rules on one sheet** (Kill orders, Rules, or `/wpvp rules`), every number read from the rules themselves.
 - **Level check.** A player whose level can't be true, or whose score their kills could never make, is hidden by
   itself. Settings, Public channel, Hidden players (or `/wpvp hidden`) lists everyone you hid, to show them again.
+- **The War Map for your whole side.** Mine shows the zones you won; Faction shows who on your side holds each zone,
+  counting everyone who runs Wanted PvP, on by default (`/wpvp map`).
 - **The whole leaderboard.** Everyone who scored is on it, a page at a time, with your own row kept in sight
   (Grudgekeeper shows the top 100).
 - **Shame and Kudos notes are yours alone** unless you choose to share them.
@@ -47,7 +49,7 @@ CurseForge app does all of this by itself.
 
 ## Commands
 
-- `/wpvp`: open the window. `/wpvp options`: settings. `/wpvp help`: every command.
+- `/wpvp`: open the window. `/wpvp map`: the War Map. `/wpvp options`: settings. `/wpvp help`: every command.
 - `/wpvp channel`, `/wpvp channel <name>`, `/wpvp channel default`
 - `/wpvp ignore <name>`, `/wpvp unignore <name>`, `/wpvp ignored`
 - `/wpvp hide <name>`, `/wpvp unhide <name>`, `/wpvp hidden`
@@ -56,9 +58,10 @@ CurseForge app does all of this by itself.
 ## Code
 
 The first commit of this repository is Grudgekeeper 1.14.0 as vebjorn published it. Grudgekeeper 1.15.0 is merged in
-as published. 1.16.0, 1.16.1, 1.17.0, 1.17.1, 1.17.2 and 1.17.3 are imported as published on the `upstream` branch, with their selected parts
-ported by hand (the public board and the top-100 leaderboard are not taken: here everything is public already, and
-the leaderboard shows everyone). The other commits are this project's, so every
+as published. 1.16.0, 1.16.1, 1.17.0, 1.17.1, 1.17.2, 1.17.3 and 1.18.1 (with 1.18.0's changes) are imported as
+published on the `upstream` branch, with their selected parts ported by hand (not taken: the public board and its
+War Map tab, the top-100 leaderboard, orders that never run out, and anything that needs a guild: here everything is
+public already, the leaderboard shows everyone, and kill orders last 7 days). The other commits are this project's, so every
 change is visible. Main additions: `Core/Public.lua` (the channel, anti-spam, ignore list, level check, old-version
 notice), the fair-play rules and refusals in `Core/Guild.lua`, `UI/Rules.lua` (the rules and the hidden players),
 `UI/Bounty.lua` (who put gold on a bounty), the data takeover in `Core/Core.lua`, and `_OldData/GrudgekeeperPublic`

@@ -74,7 +74,8 @@
 -- who took theirs out (TookOut), and 20 fights against the guild on watch, kept as they leave the feed's 80
 -- (KeepFight). Every sender is also held to LibForever's 30 messages / 10 s, and to 20 lines said again (G) and 30
 -- counts (V) a quarter of an hour (Allowed), from at most 500 senders at once.
-local ADDON, GK = ...
+-- GK alone: this file is at Lua's limit of 200 locals, and the addon's name is never used here (Grudgekeeper 1.18.0)
+local GK = select(2, ...)
 local LIB = GK.Lib or LibStub("LibForever-1.0")      -- names by themselves (Core.lua, GK.Lib)
 
 local PREFIX = "WantedPvP"
@@ -174,6 +175,24 @@ end
 local function Place(zone)
     if GK.SharesPlace() then return zone end
     return nil
+end
+
+-- The War Map's Guild view - in Wanted PvP everyone on our side who runs it (Faction) - its parts in one table: this
+-- file is at Lua's limit of 200 locals. From Grudgekeeper 1.18.0.
+local War = {}
+
+--- The War Map's zone of a fight here (Core/WarRecord.lua), as it may be sent: none outside Normal, as its zone. By the
+--- map we stand on for a kill or an assist (spot), by the zone's name for a death: by then we may have released.
+function War.ZoneHere(zone, spot)
+    if not (Place(zone) and GK.WarZoneOf) then return nil end
+    local m = spot and GK.WarSpot and GK.WarSpot() or nil
+    return GK.WarZoneOf({ m = m, z = zone })
+end
+
+--- text with the War Map's zone after its last field, when there is one: older clients read no further than they know.
+function War.With(text, id)
+    if not id then return text end
+    return text .. ";" .. id
 end
 
 --- Where we fulfilled an order, as it may be sent: never one fulfilled outside Normal, said again later on.
@@ -1760,6 +1779,8 @@ function GK.PostOrder(t, reward, note, auto, kills)
     end
     reward = math.max(0, math.min(math.floor(tonumber(reward) or 0), MAX_REWARD))
     note = GK.Clean(note, 80)
+    -- slurs hidden as it goes up, as every client hides them again (Censor.lua; Grudgekeeper 1.18.1)
+    if note and GK.CensorNote then note = GK.CensorNote(note) or note end
     local open = 0
     for _, o in pairs(s.orders) do
         if o.by == me and o.state == "o" then
@@ -1977,6 +1998,15 @@ end
 local MAX_HELPERS = 4
 
 local function GroupHelpers()
+    -- Wanted PvP, as Grudgekeeper 1.18.0 keeps a guild bounty to guildmates: only a group member who runs Wanted PvP
+    -- shares it - heard on the channel this session, or on the board (they said their row at some login). A stranger
+    -- in the group never hears of a part, so their payer would owe gold nobody claims, and after 3 days could post
+    -- nothing (GK.Unpaid). Inside this function, as the file's main chunk is at Lua 5.1's 200 locals.
+    local function RunsUs(key)
+        if GK.IsPublicMember and GK.IsPublicMember(key) then return true end
+        local board = GK.Store().board
+        return type(board) == "table" and board[key] ~= nil
+    end
     if not (IsInGroup and IsInGroup()) then return nil end
     local raid = IsInRaid and IsInRaid()
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
@@ -1985,7 +2015,7 @@ local function GroupHelpers()
         local unit = (raid and "raid" or "party") .. i
         if UnitExists(unit) and not UnitIsUnit(unit, "player") and UnitIsVisible(unit) then
             local key = GK.UnitKey(unit)
-            if key and not GK.Secret(key) then out[#out + 1] = key end
+            if key and not GK.Secret(key) and RunsUs(key) then out[#out + 1] = key end
             if #out >= MAX_HELPERS then break end
         end
     end
@@ -2478,15 +2508,16 @@ function GK.SendKill(v, zone, points, avenged, times, spree, revenge, deaths)
     GK.NoteSlain(me, v.key, v.c, v.r, v.l, times)
     if not GK.SharesScore() then return end
     local rf, sx = LookOf(v.key, v.rf, v.sx)
-    Send(Msg("K", PROTO, v.key, v.c, v.r, v.l, Place(zone), points, avenged, times, rf, sx, spree,
-        revenge and 1 or 0, deaths, GK.EnemyGuild(v.key)))
+    -- field 17 since 2.6.0 (Grudgekeeper 1.18.0): the War Map's zone, for everyone's (War.Count)
+    Send(War.With(Msg("K", PROTO, v.key, v.c, v.r, v.l, Place(zone), points, avenged, times, rf, sx, spree,
+        revenge and 1 or 0, deaths, GK.EnemyGuild(v.key)), War.ZoneHere(zone, true)))
 end
 
 --- Our assist: the news only. The guild's tally of who killed whom stays with the killer's K.
 function GK.SendAssist(v, zone, points)
     AddFeed({ t = time(), who = LIB.Me(), kind = "H", n = v.key, c = v.c, l = v.l, p = points, z = zone })
     if not GK.SharesScore() then return end
-    Send(Msg("H", PROTO, v.key, v.c, v.r, v.l, Place(zone), points))
+    Send(War.With(Msg("H", PROTO, v.key, v.c, v.r, v.l, Place(zone), points), War.ZoneHere(zone, true)))   -- field 9
 end
 
 --- A guildie this player killed within the last few minutes (by the guild's feed): we'd be avenging
@@ -2522,7 +2553,9 @@ function GK.SendDeath(v, zone, times)
     if not GK.SharesScore() then return end
     local rf, sx = LookOf(v.key, v.rf, v.sx)
     -- field 11 since 2026-11-22: their guild, when we know it (GK.EnemyGuild)
-    Send(Msg("D", PROTO, v.key, v.c, v.r, v.l, Place(zone), times, rf, sx, GK.EnemyGuild(v.key)))
+    -- field 12 since 2.6.0: the War Map's zone
+    Send(War.With(Msg("D", PROTO, v.key, v.c, v.r, v.l, Place(zone), times, rf, sx, GK.EnemyGuild(v.key)),
+        War.ZoneHere(zone)))
 end
 
 -- ---------------------------------------------------------------------------
@@ -2981,12 +3014,104 @@ local lastSpree = {}
 --- A kill of the guild's, and so an end to that enemy's count of us. K carries the spree as its field 13; an
 --- older client sends none, and then there is no milestone to tell. K is never passed on (no R or O for
 --- it, and the answer to a Q holds none), so every K is a live one: a login's replay can't announce twice.
+-- ---------------------------------------------------------------------------
+-- The War Map's Guild view, Faction in Wanted PvP: who on our side holds which zone (Core/WarRecord.lua, GK.WarGuild)
+-- ---------------------------------------------------------------------------
+-- Each guildmate's kills and assists, and deaths, per zone of the War Map: all time and this month, and when their first
+-- kill or assist there was. Each of us says our own (W: at our login, and to whoever asks after our last fight), and
+-- the K, H and D heard since count on from it; a G said again counts for a guildmate on an older version, which says
+-- no W. A W's counts are the whole, so it only ever raises ours: a K heard before it is in it. "Both" (the owner,
+-- 2026-12-17): full from the first day for whoever runs this version, and from now on for the rest. The worst case
+-- is MAX_BOARD guildmates of 43 zones, six numbers each.
+War.PER_MSG = 15      -- zones in one W: 15 of "1413,12,3,4,1,1765432100" is about 430 of OnMessage's 600
+War.MSGS = 3          -- W's in a whole count: 43 zones
+
+function War.Ground()
+    local s = GK.Store()
+    if type(s.war) ~= "table" then s.war = {} end
+    return s.war
+end
+
+--- The guildmates' ground: { [name] = { z = { [zone] = { k, d, wk, wd, f } }, wid = the round of wk and wd, c = class,
+--- at = when last heard, said = they said their own W } }. The made-up guildmates of /grudge debug warmap instead
+--- while they are on (Debug.lua).
+function GK.WarMates() return GK.warFakeGuild or War.Ground() end
+
+function War.Of(who, make)
+    local g = War.Ground()
+    local e = g[who]
+    if type(e) == "table" and type(e.z) == "table" then return e end
+    if not make or Count(g) >= MAX_BOARD then return nil end
+    e = { z = {}, wid = GK.RoundId(), at = time() }
+    g[who] = e
+    return e
+end
+
+--- A guildmate's round, started over on the 1st (GK.RoundId).
+function War.Round(e)
+    local round = GK.RoundId()
+    if e.wid ~= round then
+        for _, z in pairs(e.z) do
+            if type(z) == "table" then z.wk, z.wd = 0, 0 end
+        end
+        e.wid = round
+    end
+end
+
+function War.Zone(e, id)
+    local z = e.z[id]
+    if type(z) ~= "table" then
+        z = { k = 0, d = 0, wk = 0, wd = 0 }
+        e.z[id] = z
+    end
+    return z
+end
+
+War.due = false
+--- The War Map is drawn again once for a burst of W's (a login brings one from everyone online).
+function War.Changed()
+    if War.due then return end
+    War.due = true
+    C_Timer.After(0.5, function()
+        War.due = false
+        LIB.Fire("GKP_WAR_GUILD")
+    end)
+end
+
+--- A guildmate's kill or assist ("k"), or death ("d"), in zone id, at its time (now, as it happened, or a G's own).
+function War.Count(who, id, kind, at)
+    if not (GK.WarIsZone and GK.WarIsZone(id)) then return end
+    local e = War.Of(who, true)
+    if not e then return end
+    War.Round(e)
+    local z = War.Zone(e, id)
+    at = at or time()
+    local this = at >= GK.RoundStart() and 1 or 0     -- a G said again may be from before the 1st
+    if kind == "k" then
+        z.k, z.wk = z.k + 1, z.wk + this
+        if not z.f or at < z.f then z.f = at end
+    else
+        z.d, z.wd = z.d + 1, z.wd + this
+    end
+    e.at = time()
+    War.Changed()
+end
+
+--- The zone a K, H, D or G was in: the War Map's own its sender put after it, else its zone's name read here (a
+--- name in the sender's language is one we may not know).
+function War.ZoneField(id, zone)
+    id = Int(id, 1, 1e6)
+    if id then return id end
+    return zone and GK.WarZoneOf and GK.WarZoneOf({ z = zone }) or nil
+end
+
 local function OnKill(sender, f)
     local name = GK.PlayerKey(GK.Clean(f[3], 64))
     if not name then return end
     local c, r, l = GK.ValidClass(f[4]), GK.Clean(f[5], 20), GK.ValidLevel(f[6])
     local zone = GK.Clean(f[7], 40)
     Scored(sender, zone)                          -- their B after this may be a new title (RankedUp)
+    War.Count(sender, War.ZoneField(f[17], zone), "k")
     AddFeed({ t = time(), who = sender, kind = "K", n = name, c = c, l = l,
         z = zone, p = Int(f[8], 0, 100), av = GK.LocalKey(GK.Clean(f[9], 64)) })
     GK.NoteSlain(sender, name, c, r, l, Int(f[10], 1, 1e6))
@@ -3021,6 +3146,7 @@ local function OnAssist(sender, f)
     local name = GK.PlayerKey(GK.Clean(f[3], 64))
     if not name then return end
     Scored(sender, GK.Clean(f[7], 40))
+    War.Count(sender, War.ZoneField(f[9], GK.Clean(f[7], 40)), "k")
     AddFeed({ t = time(), who = sender, kind = "H", n = name, c = GK.ValidClass(f[4]), l = GK.ValidLevel(f[6]),
         z = GK.Clean(f[7], 40), p = Int(f[8], 0, 100) })
 end
@@ -3031,6 +3157,7 @@ local function OnDeath(sender, f)
     if not (name and times) then return end
     local c, l = GK.ValidClass(f[4]), GK.ValidLevel(f[6])
     local zone = GK.Clean(f[7], 40)
+    War.Count(sender, War.ZoneField(f[12], zone), "d")
     GK.NoteWanted(sender, name, c, GK.Clean(f[5], 20), l, times)
     GK.OrderLevel(name, nil, l)                    -- a guildie who died to them saw their level
     AddFeed({ t = time(), who = sender, kind = "D", n = name, c = c, l = l, z = zone })
@@ -3064,6 +3191,10 @@ local function ApplyOrder(by, f, base, relayed)
     local o = s.orders[key]
     local fresh = not o
     if fresh then
+        -- One of this account's other characters' (GK.db.alts) that we don't have is one this account let go: the
+        -- store is theirs too (GK.Store), so another player's old copy must not bring it back as new, with a letter
+        -- (Grudgekeeper 1.18.1, #126). The character playing is OnRelayedOrder's to turn away (LIB.IsMyStoredName).
+        if relayed and type(GK.db.alts) == "table" and GK.db.alts[by] and by ~= GK.MyAltKey() then return end
         -- an open order that has run out while its poster was away brings nothing
         if relayed and state == "o" and (Int(Field(11), 0, 2 ^ 31) or 0) < now then return end
         if state == "o" then
@@ -3111,6 +3242,8 @@ local function ApplyOrder(by, f, base, relayed)
         o.t = math.min(Int(Field(10), 0, 2 ^ 31) or now, now)
         o.exp = math.max(math.min(Int(Field(11), 0, 2 ^ 31) or (now + ORDER_DAYS * GK.DAY), now + 14 * GK.DAY), o.t)
         o.note = GK.Clean(Field(14), 80)
+        -- whatever client wrote it, slurs hidden (Censor.lua)
+        if o.note and GK.CensorNote then o.note = GK.CensorNote(o.note) or o.note end
         -- r or c: the poster's death posted it. Read every time, not only the first: an order its poster
         -- has since edited by hand arrives without it, and is an ordinary order from then on.
         o.auto = (Field(15) == "r" or Field(15) == "c") and Field(15) or nil
@@ -3564,7 +3697,7 @@ local function Allowed(sender, kind, most)
             end
             caughtCount = caughtCount + 1
         end
-        c = { g = 0, v = 0, at = now }
+        c = { g = 0, v = 0, w = 0, at = now }
         caughtFrom[sender] = c
     end
     if c[kind] >= most then return false end
@@ -3637,9 +3770,39 @@ local function OnCaughtUp(sender, f)
     local times = Int(f[11], 1, 1e6)
     if times and kind == "K" then RaiseSlain(sender, name, c, r, l, times) end
     if times and kind == "D" then RaiseWanted(sender, name, c, r, l, times, t) end   -- at its own time
-    FeedCaughtUp({ t = t, who = sender, kind = kind, n = name, c = c, l = l, z = GK.Clean(f[8], 40),
+    local zone = GK.Clean(f[8], 40)
+    local new = FeedCaughtUp({ t = t, who = sender, kind = kind, n = name, c = c, l = l, z = zone,
         p = kind == "K" and Int(f[12], 0, 100) or nil, late = true })
+    -- the War Map's count, for a player on an older version: one on this one said it all in their W
+    local e = War.Of(sender)
+    if new and not (e and e.said) then War.Count(sender, War.ZoneField(f[13], zone), kind == "K" and "k" or "d", t) end
 end
+--- W: a player's whole count per zone, of their own fights. Only ever raises ours.
+function War.On(sender, f)
+    local wid = Int(f[3], 0, 2 ^ 31)
+    if not (wid and GK.WarIsZone) or not Allowed(sender, "w", 2 * War.MSGS) then return end
+    local e = War.Of(sender, true)
+    if not e then return end
+    War.Round(e)
+    local fresh, now = wid == e.wid, time()
+    e.c = GK.ValidClass(f[4]) or e.c
+    for i = 5, 4 + War.PER_MSG do
+        local s = f[i]
+        if not s or #s > 60 then break end
+        local id, k, d, wk, wd, first = s:match("^(%d+),(%d+),(%d+),(%d+),(%d+),(%d*)$")
+        id, k, d, wk, wd = Int(id, 1, 1e6), Int(k, 0, 1e6), Int(d, 0, 1e6), Int(wk, 0, 1e6), Int(wd, 0, 1e6)
+        first = Int(first, 0, now + 60)
+        if id and k and d and wk and wd and GK.WarIsZone(id) then
+            local z = War.Zone(e, id)
+            z.k, z.d = math.max(z.k, k), math.max(z.d, d)
+            if fresh then z.wk, z.wd = math.max(z.wk, wk), math.max(z.wd, wd) end
+            if first and k > 0 and (not z.f or first < z.f) then z.f = first end
+        end
+    end
+    e.at, e.said = now, true
+    War.Changed()
+end
+
 
 --- V: the sender's count against one of a guild, for the versus page: their kills of them and deaths to them.
 local function OnTotals(sender, f)
@@ -3677,8 +3840,9 @@ local function SayMissed(since)
                 local f = GK.char.foes[e.n]
                 local times = f and (e.k == "K" and f.k or f.d) or nil
                 Paced(function()
-                    return Msg("G", PROTO, e.k, e.n, e.c, e.r, e.l, Place(e.z), e.t, GK.EnemyGuild(e.n), times,
-                        e.k == "K" and e.p or nil)
+                    -- field 13 since 2.6.0: the War Map's zone, by its name as the log kept it
+                    return War.With(Msg("G", PROTO, e.k, e.n, e.c, e.r, e.l, Place(e.z), e.t, GK.EnemyGuild(e.n), times,
+                        e.k == "K" and e.p or nil), War.ZoneHere(e.z))
                 end)
             end
         end
@@ -3695,6 +3859,35 @@ local function SayMissed(since)
         local key, f = list[i].key, list[i].f
         Paced(function() return Msg("V", PROTO, key, f.c, f.r, f.l, guild, f.k or 0, f.d or 0) end)
     end
+end
+
+--- Ours on the War Map: our count per zone, War.PER_MSG zones to a W. Only in Normal, as where a kill was.
+function War.Say()
+    if not (GK.SharesScore() and GK.SharesPlace() and GK.WarTotals) then return end
+    local parts = {}
+    for id, z in pairs(GK.WarTotals()) do
+        parts[#parts + 1] = ("%d,%d,%d,%d,%d,%s"):format(id, z.k, z.d, z.wk, z.wd, z.f and ("%d"):format(z.f) or "")
+    end
+    if #parts == 0 then return end
+    table.sort(parts)
+    local head = Msg("W", PROTO, GK.RoundId(), select(2, UnitClass("player")))
+    for i = 1, #parts, War.PER_MSG do
+        local text = head .. ";" .. table.concat(parts, ";", i, math.min(#parts, i + War.PER_MSG - 1))
+        Paced(function() return text end)
+    end
+end
+
+--- Whether a guildmate who asked may not have our W: one who had never been here, or our last fight was after they
+--- were last online.
+function War.Wanted()
+    if not wantSince then return false end
+    if wantSince <= 0 then return true end
+    local w, last = GK.WarStore and GK.WarStore(), 0
+    local f = w and w.f[#w.f]
+    if f and (f.t or 0) > last then last = f.t end
+    local e = GK.char.log and GK.char.log[1]
+    if e and (e.t or 0) > last then last = e.t end
+    return last > wantSince
 end
 
 --- What only we may say: the orders we posted, our shares in others' pots or that we took one out, what we
@@ -3756,6 +3949,9 @@ local function SayOwn(atLogin)
             end
         end
     end
+    -- our ground on the War Map: at our login, and to whoever asked that may not have it (read before SayMissed
+    -- forgets the asks)
+    if atLogin or War.Wanted() then War.Say() end
     -- what we say for others last, so a full queue (Pub.MAX_PACED) never drops one of our orders for it
     if not atLogin then
         SayMissed()                                     -- what the guildies who asked missed of ours
@@ -3895,7 +4091,7 @@ end
 
 local HANDLERS = { B = OnBoard, Q = OnAsk, K = OnKill, H = OnAssist, D = OnDeath, C = OnOrder, F = OnFulfil,
     S = OnSighting, T = OnPot, Y = OnSharePaid, O = OnRelayedOrder, P = OnRelayedPot, R = OnRelayedBoard,
-    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot, X = Pub.OnRefuse }
+    U = OnForget, G = OnCaughtUp, V = OnTotals, I = OnGot, X = Pub.OnRefuse, W = War.On }
 
 local function OnMessage(_, text, dist, sender)
     if dist ~= "CHANNEL" or type(text) ~= "string" or #text > 600 or not GK.char then return end
@@ -3947,12 +4143,18 @@ function GK.Sweep()
             local age = now - (o.paidAt or o.doneAt or o.exp or o.t or now)
             if age > (o.state == "d" and KEEP_OWED or KEEP_CLOSED) then
                 s.orders[key] = nil
+                -- remembered as closed: another player's copy that never heard it close doesn't bring it back
+                -- (Grudgekeeper 1.18.1, #126)
+                Shut(s, key, now)
             end
         end
     end
     Touched()
     for who, r in pairs(s.board) do
         if now - (r.t or 0) > BOARD_STALE then s.board[who] = nil end
+    end
+    for who, e in pairs(type(s.war) == "table" and s.war or {}) do
+        if type(e) ~= "table" or now - (tonumber(e.at) or 0) > BOARD_STALE then s.war[who] = nil end
     end
     -- the deaths kept for the automatic orders: two hours at most, then nothing
     for _, w in pairs(s.wanted) do GK.PruneRecent(w, now) end

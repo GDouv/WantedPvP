@@ -36,7 +36,7 @@ function GK.RulesParts()
         { "Bounties for several kills", {
             { "How many kills", ("Up to as many as the target made on one single player, and %d at most.")
                 :format(GK.MAX_KILLS or 10) },
-            { "Who is paid", "Each kill pays its part to whoever lands it, shared with the group members with them." },
+            { "Who is paid", "Each kill pays its part to whoever lands it, shared with the group members with them who run Wanted PvP." },
             { "No corpse camping", ("A hunter's kills count once every %s."):format(Minutes(GK.HIT_GAP)) },
             { "Running out", "An order that runs out with some of its kills got pays for those kills." },
         } },

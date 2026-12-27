@@ -1,5 +1,18 @@
 # Changelog
 
+## Wanted PvP 2.6.0 (based on Grudgekeeper 1.18.1)
+
+Selected parts of Grudgekeeper 1.18.0 and 1.18.1 by vebjorn, ported by hand.
+- **War Map (beta).** A new tab beside News shows Kalimdor and the Eastern Kingdoms, laid on hexagons. A zone is yours when your kills and assists there outnumber your deaths, and your fights from before the update count too. Click a zone to see its own map from the game with a mark where each of your fights was. The gear on the map switches to the game's zone pictures or to the painted ones, and picks a sea chart or war table background. Type `/wpvp map` to open it.
+- **Faction on the War Map.** Switch from Mine to Faction to see who on your side holds each zone: whoever has the most kills and assists there, deaths taking none. It counts everyone on your side who runs Wanted PvP, on by default like the rest of Wanted PvP, all time or this month (the month starts over on the 1st, so the first one is short). Each player's kills, assists and deaths now carry the War Map's zone, and each player sends their own count per zone at login. Players on an older version count from the zone's name, from now on. Nothing is sent when What you share isn't Everything, and players you ignored, or the level check hid, never show.
+- **Window size.** Make Wanted PvP's windows, letters and their text bigger or smaller, from 80% to 150%, under Settings, Appearance.
+- **Open orders.** The kill order sheet shows how many of your 5 kill orders are open.
+- **Group bounties.** Only group members who run Wanted PvP share a bounty: heard on the channel this session, or on the leaderboard. Someone without it never hears they are owed a part, so their payer could never settle it, and after 3 days could post nothing.
+- **Bounties you owe, with TSM.** At a mailbox, the card now sits beside TSM's mail window instead of in the corner of the screen. To use Fill in mail, press WoW UI in TSM.
+- **Old kill orders.** A kill order that has closed no longer comes back weeks later as a new one, with a letter, when another player's old copy is passed on.
+- **Automatic kill orders.** The map pin now shows where you died, not the graveyard you released to.
+- Left out of Grudgekeeper 1.18: kill orders with gold staying up until the target dies and Kill on sight (Wanted PvP's orders last 7 days: nobody is hunted without end), 15 open orders (ours stay at 5), leaving the guild and earlier orders (Wanted PvP needs no guild), and the War Map's Public tab (it reads Grudgekeeper's public board; Faction is ours). Notes on public kill orders: every kill order of Wanted PvP has had one from the start.
+
 ## Wanted PvP 2.5.3 (based on Grudgekeeper 1.17.3)
 
 - **Where it happened.** A kill order now says where and how long ago its target last killed you or another player, in the past week. Its row says "struck in Duskwood, 2 h ago" until someone sees them, and its card has a Where line. Each player sees the zone in their own language. The zone is sent only when What you share is set to Everything, and orders from older versions show nothing.
